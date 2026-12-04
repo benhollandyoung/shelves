@@ -14,6 +14,7 @@ struct FolderDetailView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         subshelves(folder)
+                        DocumentsSection(folder: folder)
                         videos(folder)
                     }
                     .padding(24)

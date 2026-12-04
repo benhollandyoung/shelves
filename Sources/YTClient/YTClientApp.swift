@@ -21,6 +21,13 @@ struct YTClientApp: App {
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands { ShelvesCommands(model: model) }
 
+        WindowGroup("Reader", for: ReaderRef.self) { $ref in
+            if let ref {
+                ReaderWindow(ref: ref).environment(model)
+            }
+        }
+        .defaultSize(width: 760, height: 820)
+
         WindowGroup("Player", for: PlaySession.self) { $session in
             if let session {
                 PlayerWindow(session: session).environment(model)
