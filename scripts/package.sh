@@ -9,7 +9,7 @@ swift build -c release
 APP="build/Shelves.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp ".build/release/YTClient" "$APP/Contents/MacOS/YTClient"
+cp ".build/release/Shelves" "$APP/Contents/MacOS/Shelves"
 cp "Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp "Packaging/Info.plist" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"

@@ -47,7 +47,7 @@ The key is stored in the app's preferences on your Mac. It is never written to t
 
 ```bash
 swift test                 # run the test suite
-swift run YTClient         # run from the terminal
+swift run Shelves          # run from the terminal
 ```
 
 To make a double-clickable app:

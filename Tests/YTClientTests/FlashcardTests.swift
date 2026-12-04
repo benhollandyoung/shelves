@@ -66,3 +66,31 @@ final class FlashcardStoreTests: XCTestCase {
         XCTAssertTrue(store().cards.isEmpty)
     }
 }
+
+final class GrammarTabTests: XCTestCase {
+    func testGrammarSectionIsFound() {
+        let text = "Meaning: a greeting.\nGrammar: passé composé with avoir.\nTranslation: hello"
+        XCTAssertEqual(ExplanationText.grammar(in: text), "passé composé with avoir.")
+    }
+
+    func testNoGrammarSectionGivesNil() {
+        XCTAssertNil(ExplanationText.grammar(in: "Meaning: a greeting.\nTranslation: hello"))
+    }
+
+    func testCardWithGrammarIsMarkedAsGrammar() {
+        let grammar = Flashcard(front: "ai", back: "Grammar: avoir conjugation", language: "French", contentType: "video", source: "t")
+        let plain = Flashcard(front: "bonjour", back: "Meaning: hello", language: "French", contentType: "video", source: "t")
+        XCTAssertTrue(grammar.isGrammar)
+        XCTAssertFalse(plain.isGrammar)
+    }
+
+    @MainActor
+    func testRemovingAWaitingCard() {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = FlashcardStore(directory: dir)
+        store.add(Flashcard(front: "bonjour", back: "hello", language: "French", contentType: "video", source: "t"))
+        store.remove(store.cards[0].id)
+        XCTAssertTrue(store.cards.isEmpty)
+    }
+}

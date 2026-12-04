@@ -10,6 +10,9 @@ struct Flashcard: Identifiable, Codable, Hashable {
     var contentType: String
     var source: String
     var createdAt = Date()
+
+    /// A card whose explanation has a Grammar section. Worked out from the text, so older cards need no migration.
+    var isGrammar: Bool { ExplanationText.grammar(in: back) != nil }
 }
 
 /// Writes cards in the format Anki's text importer reads: tab-separated, with HTML enabled and the
@@ -98,6 +101,11 @@ final class FlashcardStore {
         cards = []
         persist()
         return taken
+    }
+
+    func remove(_ id: UUID) {
+        cards.removeAll { $0.id == id }
+        persist()
     }
 
     private func persist() {

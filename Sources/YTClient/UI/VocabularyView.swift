@@ -1,6 +1,19 @@
 import SwiftUI
 import AppKit
 
+/// The tabs of the vocabulary screen.
+enum VocabularyTab: String, CaseIterable, Identifiable {
+    case words, flashcards, grammar
+    var id: Self { self }
+    var label: String {
+        switch self {
+        case .words: "Words"
+        case .flashcards: "Flashcards"
+        case .grammar: "Grammar"
+        }
+    }
+}
+
 /// Phrases you've saved from transcripts, with their explanations. Newest first.
 /// Flashcards gathered from explanations wait here until they're exported to Anki.
 struct VocabularyView: View {
@@ -12,10 +25,87 @@ struct VocabularyView: View {
     @State private var exportOptions = FlashcardExportOptions()
     /// Set when the options sheet is confirmed, and run once the sheet has gone.
     @State private var pendingExport: FlashcardExportOptions?
+    @State private var tab: VocabularyTab = .words
 
     var body: some View {
-        let entries = filtered
+        VStack(spacing: 0) {
+            Picker("Show", selection: $tab) {
+                ForEach(VocabularyTab.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 320)
+            .padding(12)
+            Divider()
+            switch tab {
+            case .words: wordsList
+            case .flashcards: flashcardsList(model.flashcards.cards, empty: "No flashcards waiting. Select a phrase in a transcript or article, choose Explain, then Make Flashcard.")
+            case .grammar: flashcardsList(model.flashcards.cards.filter(\.isGrammar), empty: "No grammar cards yet. Cards whose explanation includes a Grammar section appear here.")
+            }
+        }
+        .navigationTitle("Vocabulary")
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    showingExportOptions = true
+                } label: {
+                    Label("Export Flashcards (\(model.flashcards.cards.count))", systemImage: "square.and.arrow.up")
+                }
+                .disabled(model.flashcards.cards.isEmpty)
+                .help("Save the waiting flashcards as an Anki import file. This empties the pile.")
+            }
+        }
+        .sheet(isPresented: $showingExportOptions, onDismiss: runPendingExport) {
+            ExportOptionsSheet(options: $exportOptions, count: model.flashcards.cards.count) {
+                pendingExport = exportOptions
+                showingExportOptions = false
+            } onCancel: {
+                showingExportOptions = false
+            }
+        }
+        .alert("Flashcards", isPresented: Binding(get: { exportMessage != nil }, set: { if !$0 { exportMessage = nil } })) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(exportMessage ?? "")
+        }
+    }
+
+    private func flashcardsList(_ cards: [Flashcard], empty: String) -> some View {
         Group {
+            if cards.isEmpty {
+                ContentUnavailableView("Nothing here yet", systemImage: "rectangle.stack", description: Text(empty))
+            } else {
+                List {
+                    ForEach(cards) { card in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(card.front)
+                                .font(.system(.title3, design: .serif).weight(.semibold))
+                            Text(card.back)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(8)
+                                .textSelection(.enabled)
+                            Text("\(card.source) · \(card.language) · \(card.contentType)")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.vertical, 6)
+                        .contextMenu {
+                            Button("Remove", role: .destructive) { model.flashcards.remove(card.id) }
+                        }
+                    }
+                    .onDelete { offsets in
+                        for i in offsets { model.flashcards.remove(cards[i].id) }
+                    }
+                }
+                .listStyle(.inset)
+            }
+        }
+    }
+
+    private var wordsList: some View {
+        let entries = filtered
+        return Group {
             if model.vocabulary.entries.isEmpty {
                 ContentUnavailableView(
                     "No saved words yet",
@@ -50,35 +140,9 @@ struct VocabularyView: View {
                 .listStyle(.inset)
             }
         }
-        .navigationTitle("Vocabulary")
         .searchable(text: $query, prompt: "Filter words")
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    showingExportOptions = true
-                } label: {
-                    Label("Export Flashcards (\(model.flashcards.cards.count))", systemImage: "square.and.arrow.up")
-                }
-                .disabled(model.flashcards.cards.isEmpty)
-                .help("Save the waiting flashcards as an Anki import file. This empties the pile.")
-            }
-        }
-        .sheet(isPresented: $showingExportOptions, onDismiss: runPendingExport) {
-            ExportOptionsSheet(options: $exportOptions, count: model.flashcards.cards.count) {
-                pendingExport = exportOptions
-                showingExportOptions = false
-            } onCancel: {
-                showingExportOptions = false
-            }
-        }
-        .alert("Flashcards", isPresented: Binding(get: { exportMessage != nil }, set: { if !$0 { exportMessage = nil } })) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(exportMessage ?? "")
-        }
     }
 
-    /// Runs the save once the options sheet has finished closing, so the save panel isn't stacked on it.
     private func runPendingExport() {
         guard let options = pendingExport else { return }
         pendingExport = nil

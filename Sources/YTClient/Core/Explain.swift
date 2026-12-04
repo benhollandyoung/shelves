@@ -127,6 +127,30 @@ enum TranscriptContext {
 /// Pulls the parts of an explanation the flashcard exporter needs.
 enum ExplanationText {
     /// The text under "Translation:", up to the next section heading, or nil when there is none.
+    /// The text under "Grammar:", up to the next section heading, or nil when there is none.
+    static func grammar(in text: String) -> String? {
+        let lines = text.components(separatedBy: "\n")
+        guard let start = lines.firstIndex(where: { isNamedHeading($0, "Grammar") }) else { return nil }
+        var parts: [String] = []
+        let head = lines[start].trimmingCharacters(in: .whitespaces)
+        let inline = head.dropFirst("Grammar".count).drop(while: { $0 == ":" || $0 == " " })
+        if !inline.isEmpty { parts.append(String(inline)) }
+        for line in lines[(start + 1)...] {
+            if isNamedHeading(line, "Meaning") || isNamedHeading(line, "Translation") { break }
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if !t.isEmpty { parts.append(t) }
+        }
+        let result = parts.joined(separator: "\n")
+        return result.isEmpty ? nil : result
+    }
+
+    private static func isNamedHeading(_ line: String, _ word: String) -> Bool {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard t.lowercased().hasPrefix(word.lowercased()) else { return false }
+        let rest = t.dropFirst(word.count)
+        return rest.isEmpty || rest.first == ":" || rest.first == " "
+    }
+
     static func translation(in text: String) -> String? {
         let lines = text.components(separatedBy: "\n")
         guard let start = lines.firstIndex(where: { isHeading($0, "Translation") }) else { return nil }

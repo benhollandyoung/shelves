@@ -4,6 +4,9 @@ import PackageDescription
 let package = Package(
     name: "YTClient",
     platforms: [.macOS(.v26)],
+    products: [
+        .executable(name: "Shelves", targets: ["YTClient"]),
+    ],
     dependencies: [
         .package(url: "https://github.com/scinfu/SwiftSoup.git", from: "2.7.0"),
     ],
