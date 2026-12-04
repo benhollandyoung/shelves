@@ -1,0 +1,192 @@
+import SwiftUI
+
+/// The start screen. Deliberately not a feed: a search prompt, starters from your interests,
+/// one resume card, your shelves, and this week at a glance. Nothing scrolls endlessly.
+struct DeskView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Group {
+            if model.search.hasSearched {
+                ResultsView()
+            } else {
+                deskHome
+            }
+        }
+    }
+
+    private var deskHome: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 34) {
+                header
+                searchPrompt
+                starters
+                if let last = model.lastSession { resumeCard(last) }
+                shelves
+                weekAtAGlance
+            }
+            .padding(.horizontal, 44)
+            .padding(.vertical, 36)
+            .frame(maxWidth: 920, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("What are we learning?")
+                .font(Theme.titleFont(40))
+            Text("\(model.interests.enabled.count) interests tuned. Results favour them.")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var searchPrompt: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+            TextField("A lecture, a language, a book…", text: Bindable(model.search).query)
+                .textFieldStyle(.plain)
+                .font(.title3)
+                .onSubmit { run(model.search.query) }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 15)
+        .glassEffect(.regular, in: .capsule)
+        .help("Search YouTube. Press Return to search.")
+    }
+
+    private var starters: some View {
+        let items = model.interests.starters.prefix(5).map { (label: $0.label, query: $0.starterQuery) }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Start from your interests")
+                .font(.caption.weight(.semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ForEach(items, id: \.query) { item in
+                    Button { run(item.query) } label: {
+                        Text(item.label).font(.callout.weight(.medium)).foregroundStyle(.primary)
+                    }
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
+                }
+            }
+        }
+    }
+
+    private func resumeCard(_ session: WatchSession) -> some View {
+        let video = Video(id: session.videoID, title: session.title, channel: session.channel,
+                          publishedAt: nil, durationSeconds: 0, viewCount: nil, categoryID: nil)
+        return HStack(spacing: 18) {
+            Thumbnail(url: video.thumbnailURL, seconds: 0, width: 200)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Pick up where you left off")
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(.secondary)
+                Text(session.title)
+                    .font(.system(.title3, design: .serif).weight(.semibold))
+                    .lineLimit(2)
+                Text(session.channel).foregroundStyle(.secondary)
+                if let start = resumePoint(saved: model.playback.position(for: session.videoID), duration: 0) {
+                    Text("Resumes at \(formatDuration(start))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+            Spacer()
+            Button {
+                openWindow(value: PlaySession(title: session.title, videos: [video], folderID: session.folderID))
+            } label: {
+                Label("Resume", systemImage: "play.fill")
+                    .padding(.horizontal, 6)
+            }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+        }
+        .padding(18)
+        .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.separator.opacity(0.5))
+        }
+    }
+
+    private var shelves: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                SectionTitle(text: "Shelves")
+                Spacer()
+                Button {
+                    model.shelfEditor = .new(parent: nil)
+                } label: {
+                    Label("New shelf", systemImage: "plus")
+                }
+                .buttonStyle(.glass)
+            }
+            if model.library.children(of: nil).isEmpty {
+                Text("No shelves yet. Create one for a topic, such as a course or a playlist, then save videos to it.")
+                    .foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 18) {
+                    ForEach(model.library.children(of: nil)) { folder in
+                        Button {
+                            model.route = .folder(folder.id)
+                        } label: {
+                            FolderSpine(folder: folder, subshelfCount: model.library.children(of: folder.id).count)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { ShelfMenuItems(folder: folder) }
+                        .draggableShelf(folder.id)
+                        .shelfDropTarget(parent: nil, before: folder.id, nestInto: folder.id)
+                        .help("Open \(folder.name)")
+                    }
+                    Color.clear
+                        .frame(width: 40, height: 186)
+                        .shelfDropTarget(parent: nil, before: nil)
+                }
+                .padding(.vertical, 12)
+                .padding(.trailing, 8)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private var weekAtAGlance: some View {
+        let review = model.review(containing: Date())
+        return Button {
+            model.route = .review
+        } label: {
+            HStack(spacing: 16) {
+                Image(systemName: "chart.bar.xaxis")
+                    .font(.title2)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("This week").font(.headline)
+                    Text(review.totalSeconds == 0
+                         ? "Nothing watched yet."
+                         : "\(formatMinutes(review.totalSeconds)) watched · \(Int(review.interestCoverage * 100))% on your interests")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+            }
+            .padding(18)
+            .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.separator.opacity(0.5))
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func run(_ text: String) {
+        Task { await model.search.search(text) }
+    }
+}

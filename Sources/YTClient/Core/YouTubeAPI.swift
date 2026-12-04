@@ -1,0 +1,134 @@
+import Foundation
+
+enum YTError: LocalizedError {
+    case missingKey
+    case api(status: Int, message: String)
+
+    var errorDescription: String? {
+        switch self {
+        case .missingKey: "Add a YouTube Data API key in Settings (⌘,)."
+        case .api(let status, let message): "YouTube API error \(status): \(message)"
+        }
+    }
+}
+
+/// Minimal client for the official YouTube Data API v3. No login, no OAuth, just an API key.
+/// Playback is NOT done here: the player uses YouTube's embed, which is the sanctioned route.
+struct YouTubeAPI {
+    let apiKey: String
+    private let base = URL(string: "https://www.googleapis.com/youtube/v3/")!
+
+    func search(_ query: String, filters: SearchFilters) async throws -> [Video] {
+        guard !apiKey.isEmpty else { throw YTError.missingKey }
+
+        var params: [URLQueryItem] = [
+            .init(name: "part", value: "snippet"),
+            .init(name: "type", value: "video"),
+            .init(name: "q", value: query),
+            .init(name: "maxResults", value: "50"),
+            .init(name: "order", value: filters.order.rawValue),
+        ]
+        if let cat = filters.category.apiID {
+            params.append(.init(name: "videoCategoryId", value: cat))
+        }
+        if let cutoff = filters.recency.cutoff(from: Date()) {
+            params.append(.init(name: "publishedAfter", value: ISO8601DateFormatter().string(from: cutoff)))
+        }
+        if filters.requireCaptions {
+            params.append(.init(name: "videoCaption", value: "closedCaption"))
+        }
+
+        // search.list costs 100 quota units; videos.list costs 1. Keep the search count low.
+        let hits: SearchResponse = try await get("search", params)
+        let ids = hits.items.compactMap(\.id.videoId)
+        guard !ids.isEmpty else { return [] }
+
+        let details: VideosResponse = try await get("videos", [
+            .init(name: "part", value: "snippet,contentDetails,statistics"),
+            .init(name: "id", value: ids.joined(separator: ",")),
+        ])
+        // videos.list doesn't preserve search order, so restore it.
+        let byID = Dictionary(details.items.map { ($0.id, $0.video) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0] }.filter(filters.accepts)
+    }
+
+    private func get<T: Decodable>(_ path: String, _ query: [URLQueryItem]) async throws -> T {
+        var comps = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        comps.queryItems = query + [.init(name: "key", value: apiKey)]
+
+        let (data, response) = try await URLSession.shared.data(from: comps.url!)
+        guard let http = response as? HTTPURLResponse else {
+            throw YTError.api(status: -1, message: "no HTTP response")
+        }
+        guard http.statusCode == 200 else {
+            let message = (try? JSONDecoder().decode(APIError.self, from: data))?.error.message ?? "unknown error"
+            throw YTError.api(status: http.statusCode, message: message)
+        }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+}
+
+// MARK: - Wire types
+
+private struct APIError: Decodable {
+    struct Body: Decodable { let message: String }
+    let error: Body
+}
+
+private struct SearchResponse: Decodable {
+    let items: [Hit]
+    struct Hit: Decodable { let id: ID }
+    struct ID: Decodable { let videoId: String? }
+}
+
+private struct VideosResponse: Decodable {
+    let items: [Item]
+
+    struct Item: Decodable {
+        let id: String
+        let snippet: Snippet
+        let contentDetails: Details
+        let statistics: Stats?
+
+        struct Snippet: Decodable {
+            let title: String
+            let channelTitle: String
+            let publishedAt: String
+            let categoryId: String?
+        }
+        struct Details: Decodable { let duration: String }
+        struct Stats: Decodable { let viewCount: String? }
+
+        var video: Video {
+            Video(
+                id: id,
+                title: snippet.title,
+                channel: snippet.channelTitle,
+                publishedAt: ISO8601DateFormatter().date(from: snippet.publishedAt),
+                durationSeconds: parseISODuration(contentDetails.duration),
+                viewCount: statistics?.viewCount.flatMap(Int.init),
+                categoryID: snippet.categoryId
+            )
+        }
+    }
+}
+
+/// Parses ISO 8601 durations such as "PT1H2M3S" into seconds. Live streams report "P0D", which yields 0.
+func parseISODuration(_ iso: String) -> Int {
+    var total = 0
+    var number = 0
+    for ch in iso.dropFirst(2) { // drop "PT"
+        if let digit = ch.wholeNumberValue {
+            number = number * 10 + digit
+            continue
+        }
+        switch ch {
+        case "H": total += number * 3600
+        case "M": total += number * 60
+        case "S": total += number
+        default: break
+        }
+        number = 0
+    }
+    return total
+}

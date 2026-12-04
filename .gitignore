@@ -1,0 +1,15 @@
+# Swift Package Manager and Xcode build output
+.build/
+.swiftpm/
+build/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+
+# macOS
+.DS_Store
+
+# Local notes and assistant configuration. Never commit these.
+CLAUDE.md
+.claude/
+*.local.md

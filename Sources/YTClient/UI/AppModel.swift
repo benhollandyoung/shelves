@@ -1,0 +1,128 @@
+import Foundation
+import Observation
+
+/// What the shelf editor sheet is doing. Identifiable so SwiftUI can present it with `sheet(item:)`.
+enum ShelfEditTarget: Identifiable, Hashable {
+    case new(parent: Folder.ID?)
+    case edit(Folder.ID)
+
+    var id: String {
+        switch self {
+        case .new(let parent): "new-\(parent?.uuidString ?? "top")"
+        case .edit(let folder): "edit-\(folder.uuidString)"
+        }
+    }
+}
+
+enum Route: Hashable {
+    case desk
+    case folder(Folder.ID)
+    case review
+}
+
+/// App-wide state. Owns the stores and the search model, and keeps them in step.
+@Observable
+@MainActor
+final class AppModel {
+    static let apiKeyDefault = "apiKey"
+
+    let library: Library
+    let viewing: ViewingLog
+    let annotations: AnnotationStore
+    let playback: PlaybackStore
+    let search: SearchModel
+    private let interestStore: JSONStore<InterestProfile>
+
+    /// Where the window is. Every change is recorded so Back can return to it.
+    var route: Route = .desk {
+        didSet {
+            guard route != oldValue, !isRestoring else { return }
+            backStack.append(oldValue)
+            if backStack.count > 50 { backStack.removeFirst() }
+        }
+    }
+
+    private(set) var backStack: [Route] = []
+    private var isRestoring = false
+
+    /// True when Back would do something: close search results, or return to an earlier screen.
+    var canGoBack: Bool { search.hasSearched || !backStack.isEmpty }
+
+    /// Closes search results first. Otherwise steps back to the last screen that still exists.
+    func goBack() {
+        if search.hasSearched {
+            search.closeResults()
+            return
+        }
+        while let previous = backStack.popLast() {
+            if case .folder(let id) = previous, library.folder(id) == nil { continue }
+            isRestoring = true
+            route = previous
+            isRestoring = false
+            return
+        }
+    }
+    /// Set to present the shelf editor. Lives here so every menu can open it.
+    var shelfEditor: ShelfEditTarget?
+    /// Set to ask for confirmation before deleting a shelf tree.
+    var confirmDeleteShelf: Folder.ID?
+
+    var interests: InterestProfile {
+        didSet {
+            search.interests = interests
+            try? interestStore.save(interests)
+        }
+    }
+
+    var apiKey: String {
+        didSet { UserDefaults.standard.set(apiKey, forKey: Self.apiKeyDefault) }
+    }
+
+    init(directory: URL = AppPaths.supportDirectory) {
+        library = Library(url: directory.appendingPathComponent("library.json"))
+        viewing = ViewingLog(url: directory.appendingPathComponent("viewing.json"))
+        annotations = AnnotationStore(url: directory.appendingPathComponent("annotations.json"))
+        playback = PlaybackStore(url: directory.appendingPathComponent("playback.json"))
+        interestStore = JSONStore(url: directory.appendingPathComponent("interests.json"))
+
+        let loaded = (try? interestStore.load()) ?? InterestProfile.seed
+        interests = loaded
+        apiKey = UserDefaults.standard.string(forKey: Self.apiKeyDefault) ?? ""
+        search = SearchModel(interests: loaded, makeSearcher: {
+            YouTubeAPI(apiKey: UserDefaults.standard.string(forKey: AppModel.apiKeyDefault) ?? "")
+        })
+    }
+
+    var folderNames: [Folder.ID: String] {
+        Dictionary(uniqueKeysWithValues: library.folders.map { ($0.id, $0.name) })
+    }
+
+    /// The most recent session, shown as "pick up where you left off".
+    var lastSession: WatchSession? {
+        viewing.data.sessions.max { $0.startedAt < $1.startedAt }
+    }
+
+    func review(containing date: Date) -> WeeklyReview {
+        WeeklyReview.make(
+            sessions: viewing.data.sessions,
+            containing: date,
+            interests: interests,
+            folderNames: folderNames
+        )
+    }
+
+    func deleteShelf(_ id: Folder.ID) {
+        let doomed = library.descendantIDs(of: id).union([id])
+        if case .folder(let current) = route, doomed.contains(current) {
+            route = .desk
+        }
+        library.deleteFolder(id)
+    }
+
+    func deleteSummary(for id: Folder.ID) -> String {
+        let size = library.subtreeSize(of: id)
+        let shelves = size.shelves == 1 ? "this shelf" : "\(size.shelves) shelves, including subshelves,"
+        let videos = size.videos == 1 ? "1 saved video" : "\(size.videos) saved videos"
+        return "This removes \(shelves) and \(videos). The videos on YouTube are not affected."
+    }
+}
