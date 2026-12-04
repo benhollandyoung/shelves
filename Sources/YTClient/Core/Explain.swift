@@ -8,6 +8,8 @@ enum GeminiError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingKey: "Add a Gemini API key in Settings (⌘,)."
+        case .api(let status, let message) where status == 404:
+            "Gemini couldn't find the model (\(message)). Check the Model setting in Settings → Explanations."
         case .api(let status, let message): "Gemini error \(status): \(message)"
         case .noText: "Gemini returned no explanation. Try again."
         }
@@ -81,7 +83,9 @@ enum GeminiCodec {
 
 /// Asks Gemini to explain a phrase. The key is the user's own; nothing is sent until they ask.
 struct GeminiClient {
-    static let defaultModel = "gemini-2.5-flash"
+    static let defaultModel = "gemini-3.5-flash-lite"
+    /// Models Google has retired. A saved setting naming one of these is replaced with the default.
+    static let retiredModels: Set<String> = ["gemini-2.5-flash"]
 
     let apiKey: String
     let model: String

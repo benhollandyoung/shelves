@@ -105,7 +105,16 @@ final class AppModel {
         didSet { UserDefaults.standard.set(geminiKey, forKey: Self.geminiKeyDefault) }
     }
 
+    /// Removes a saved Gemini model name that Google has retired, so the current default is used.
+    static func migrateRetiredGeminiModel() {
+        let saved = UserDefaults.standard.string(forKey: "geminiModel")
+        if let saved, GeminiClient.retiredModels.contains(saved) {
+            UserDefaults.standard.removeObject(forKey: "geminiModel")
+        }
+    }
+
     init(directory: URL = AppPaths.supportDirectory) {
+        Self.migrateRetiredGeminiModel()
         library = Library(url: directory.appendingPathComponent("library.json"))
         viewing = ViewingLog(url: directory.appendingPathComponent("viewing.json"))
         annotations = AnnotationStore(url: directory.appendingPathComponent("annotations.json"))
