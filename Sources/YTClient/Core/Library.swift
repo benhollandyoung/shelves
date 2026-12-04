@@ -33,6 +33,30 @@ struct Folder: Identifiable, Codable, Hashable {
     var videos: [Video] = []
     /// nil for a top-level shelf. Shelves nest by pointing at their parent.
     var parentID: Folder.ID? = nil
+    /// Documents (PDFs, articles) on this shelf. Older libraries have none.
+    var documents: [Document] = []
+
+    init(id: UUID = UUID(), name: String, symbol: String = "folder", color: FolderColor = .indigo,
+         videos: [Video] = [], parentID: Folder.ID? = nil, documents: [Document] = []) {
+        self.id = id
+        self.name = name
+        self.symbol = symbol
+        self.color = color
+        self.videos = videos
+        self.parentID = parentID
+        self.documents = documents
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        symbol = try c.decodeIfPresent(String.self, forKey: .symbol) ?? "folder"
+        color = try c.decodeIfPresent(FolderColor.self, forKey: .color) ?? .indigo
+        videos = try c.decodeIfPresent([Video].self, forKey: .videos) ?? []
+        parentID = try c.decodeIfPresent(UUID.self, forKey: .parentID)
+        documents = try c.decodeIfPresent([Document].self, forKey: .documents) ?? []
+    }
 }
 
 /// One node of the shelf tree. `children` is nil for a shelf with no subshelves, so outlines show no disclosure arrow.
@@ -227,6 +251,18 @@ final class Library {
     func remove(_ videoID: String, from folderID: Folder.ID) {
         guard let i = folders.firstIndex(where: { $0.id == folderID }) else { return }
         folders[i].videos.removeAll { $0.id == videoID }
+        persist()
+    }
+
+    func addDocument(_ document: Document, to folderID: Folder.ID) {
+        guard let i = folders.firstIndex(where: { $0.id == folderID }) else { return }
+        folders[i].documents.insert(document, at: 0)
+        persist()
+    }
+
+    func removeDocument(_ documentID: Document.ID, from folderID: Folder.ID) {
+        guard let i = folders.firstIndex(where: { $0.id == folderID }) else { return }
+        folders[i].documents.removeAll { $0.id == documentID }
         persist()
     }
 

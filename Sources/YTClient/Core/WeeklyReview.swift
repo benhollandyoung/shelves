@@ -17,6 +17,9 @@ struct WeeklyReview: Equatable {
     let weekStart: Date
     let days: [DayTotal]
     let totalSeconds: Int
+    /// Time spent on videos and on documents, reported separately.
+    let watchingSeconds: Int
+    let readingSeconds: Int
     let folderTotals: [FolderTotal]
     /// Watch time by interest, largest first. Videos that match no interest are grouped as "Unmatched".
     let interestTotals: [FolderTotal]
@@ -54,6 +57,7 @@ struct WeeklyReview: Equatable {
         }
 
         let total = week.reduce(0) { $0 + $1.seconds }
+        let reading = week.filter { $0.contentKind != nil }.reduce(0) { $0 + $1.seconds }
 
         var byFolder: [String: Int] = [:]
         for s in week {
@@ -82,6 +86,8 @@ struct WeeklyReview: Equatable {
             weekStart: interval.start,
             days: days,
             totalSeconds: total,
+            watchingSeconds: total - reading,
+            readingSeconds: reading,
             folderTotals: folderTotals,
             interestTotals: interestTotals,
             interestCoverage: coverage,

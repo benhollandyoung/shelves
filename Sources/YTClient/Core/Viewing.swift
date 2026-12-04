@@ -12,6 +12,8 @@ struct WatchSession: Identifiable, Codable, Hashable {
     var seconds: Int
     /// YouTube's channel ID, when the video had one. Older sessions don't have it.
     var channelID: String? = nil
+    /// nil for a video. Set to the document's kind for reading sessions, where `videoID` holds the document ID.
+    var contentKind: DocumentKind? = nil
 }
 
 struct ViewingData: Codable, Equatable {

@@ -17,6 +17,8 @@ final class GoalsTests: XCTestCase {
             weekStart: Date(timeIntervalSince1970: 0),
             days: [],
             totalSeconds: totals.reduce(0) { $0 + $1.1 },
+            watchingSeconds: totals.reduce(0) { $0 + $1.1 },
+            readingSeconds: 0,
             folderTotals: [],
             interestTotals: totals.map { FolderTotal(id: $0.0, name: $0.0, seconds: $0.1) },
             interestCoverage: 0,
