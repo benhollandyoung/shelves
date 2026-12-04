@@ -145,8 +145,21 @@ final class AppModel {
     }
 
     /// The most recent session, shown as "pick up where you left off".
+    /// The session the Desk offers to resume. Nil when it has been dismissed.
     var lastSession: WatchSession? {
-        viewing.data.sessions.filter { $0.contentKind == nil }.max { $0.startedAt < $1.startedAt }
+        guard let latest = viewing.data.sessions.filter({ $0.contentKind == nil }).max(by: { $0.startedAt < $1.startedAt }) else {
+            return nil
+        }
+        return latest.id.uuidString == UserDefaults.standard.string(forKey: Self.dismissedResumeDefault) ? nil : latest
+    }
+
+    static let dismissedResumeDefault = "dismissedResumeSession"
+
+    /// Hides the Desk's resume card and forgets the saved position, so it doesn't offer to resume either.
+    /// The card comes back when you watch something new.
+    func dismissResume(_ session: WatchSession) {
+        UserDefaults.standard.set(session.id.uuidString, forKey: Self.dismissedResumeDefault)
+        playback.clear(session.videoID)
     }
 
     func review(containing date: Date) -> WeeklyReview {

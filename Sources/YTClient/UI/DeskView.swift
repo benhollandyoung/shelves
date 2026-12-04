@@ -90,6 +90,19 @@ struct DeskView: View {
         let video = Video(id: session.videoID, title: session.title, channel: session.channel,
                           publishedAt: nil, durationSeconds: 0, viewCount: nil, categoryID: nil)
         return HStack(spacing: 18) {
+            VStack {
+                Button {
+                    model.dismissResume(session)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(6)
+                }
+                .buttonStyle(.plain)
+                .help("Hide this and forget where you stopped")
+                Spacer()
+            }
             Thumbnail(url: video.thumbnailURL, seconds: 0, width: 200)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Pick up where you left off")
