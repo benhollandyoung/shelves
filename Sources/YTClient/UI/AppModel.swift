@@ -31,6 +31,7 @@ enum Route: Hashable {
     case desk
     case folder(Folder.ID)
     case review
+    case history
 }
 
 /// App-wide state. Owns the stores and the search model, and keeps them in step.

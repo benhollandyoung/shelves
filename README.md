@@ -20,6 +20,8 @@ your shelves, and a summary of the week. Nothing scrolls endlessly.
   `[[wikilinks]]`, `#tags` and `==highlights==`.
 - **Interests**: your own topics, each with keywords, channels and a priority. Add and edit them
   in Settings, or add a channel to an interest from any video's menu.
+- **History**: everything you've watched, grouped by day. Play again, remove single entries, or
+  clear it all.
 - **Weekly review**: watch time broken down by shelf and by interest, a daily chart, and a
   reflection box for each week.
 

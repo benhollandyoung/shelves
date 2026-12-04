@@ -59,6 +59,7 @@ struct RootView: View {
         case .desk: DeskView()
         case .folder(let id): FolderDetailView(folderID: id)
         case .review: ReviewView()
+        case .history: HistoryView()
         }
     }
 }
@@ -90,6 +91,8 @@ struct Sidebar: View {
             Section("Reflect") {
                 Label("Weekly review", systemImage: "chart.bar.xaxis")
                     .tag(Route.review)
+                Label("History", systemImage: "clock.arrow.circlepath")
+                    .tag(Route.history)
             }
         }
         .listStyle(.sidebar)

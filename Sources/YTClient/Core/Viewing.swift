@@ -34,6 +34,13 @@ final class ViewingLog {
         persist()
     }
 
+    /// Removes the sessions that match. Persists only if something was removed.
+    func removeSessions(where shouldRemove: (WatchSession) -> Bool) {
+        let before = data.sessions.count
+        data.sessions.removeAll(where: shouldRemove)
+        if data.sessions.count != before { persist() }
+    }
+
     func setReflection(_ text: String, forWeek key: String) {
         data.reflections[key] = text
         persist()
