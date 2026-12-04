@@ -10,6 +10,8 @@ struct WatchSession: Identifiable, Codable, Hashable {
     var folderID: Folder.ID?
     var startedAt: Date
     var seconds: Int
+    /// YouTube's channel ID, when the video had one. Older sessions don't have it.
+    var channelID: String? = nil
 }
 
 struct ViewingData: Codable, Equatable {

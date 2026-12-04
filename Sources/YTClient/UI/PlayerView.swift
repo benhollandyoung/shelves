@@ -89,7 +89,8 @@ struct PlayerWindow: View {
             channel: first.channel,
             folderID: session.folderID,
             startedAt: Date().addingTimeInterval(-Double(delta)),
-            seconds: delta
+            seconds: delta,
+            channelID: first.channelID
         ))
         flushedSeconds = target
     }

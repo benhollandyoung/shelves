@@ -5,6 +5,7 @@ struct HistoryEntry: Identifiable, Hashable {
     let videoID: String
     let title: String
     let channel: String
+    let channelID: String?
     let lastWatched: Date
     let seconds: Int
 
@@ -32,6 +33,7 @@ enum WatchHistory {
                     videoID: videoID,
                     title: latest.title,
                     channel: latest.channel,
+                    channelID: latest.channelID,
                     lastWatched: latest.startedAt,
                     seconds: parts.reduce(0) { $0 + $1.seconds }
                 )

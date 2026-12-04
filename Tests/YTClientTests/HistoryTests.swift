@@ -51,6 +51,13 @@ final class WatchHistoryTests: XCTestCase {
         XCTAssertEqual(days[0].entries.map(\.title), ["Second", "First"])
     }
 
+    func testChannelIDIsCarriedIntoHistory() {
+        var s = session("a", "Lecture", day: 2, hour: 10, seconds: 60)
+        s.channelID = "UC42"
+        let days = WatchHistory.days(from: [s], calendar: cal)
+        XCTAssertEqual(days[0].entries[0].channelID, "UC42")
+    }
+
     func testTitleComesFromTheLatestWatch() {
         let days = WatchHistory.days(from: [
             session("a", "Old title", day: 2, hour: 8, seconds: 60),

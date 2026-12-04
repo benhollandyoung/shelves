@@ -92,7 +92,13 @@ struct DeskView: View {
                 Text(session.title)
                     .font(.system(.title3, design: .serif).weight(.semibold))
                     .lineLimit(2)
-                Text(session.channel).foregroundStyle(.secondary)
+                Button {
+                    model.route = .channel(ChannelRef(name: session.channel, id: session.channelID))
+                } label: {
+                    Text(session.channel).foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Open this channel")
                 if let start = resumePoint(saved: model.playback.position(for: session.videoID), duration: 0) {
                     Text("Resumes at \(formatDuration(start))")
                         .font(.caption.monospacedDigit())
