@@ -93,7 +93,10 @@ struct GeminiClient {
     func explain(selection: String, context: String, language: String) async throws -> String {
         guard !apiKey.isEmpty else { throw GeminiError.missingKey }
         let name = model.trimmingCharacters(in: .whitespaces).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? model
-        var request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(name):generateContent")!)
+        guard let endpoint = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(name):generateContent") else {
+            throw GeminiError.api(status: 0, message: "the model name \"\(model)\" isn't valid")
+        }
+        var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")

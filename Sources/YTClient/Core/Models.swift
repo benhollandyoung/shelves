@@ -12,7 +12,9 @@ struct Video: Identifiable, Codable, Hashable {
     /// YouTube's channel ID, when known. Used to open the channel page.
     var channelID: String? = nil
 
-    var thumbnailURL: URL { URL(string: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg")! }
+    var thumbnailURL: URL {
+        URL(string: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg") ?? URL(fileURLWithPath: "/dev/null")
+    }
     var searchableText: String { "\(title) \(channel)" }
 
     /// YouTube's Shorts are vertical videos up to three minutes long. The API doesn't flag them,

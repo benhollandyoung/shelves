@@ -44,6 +44,10 @@ struct DocumentTextStore {
         try JSONEncoder().encode(text).write(to: url(id), options: .atomic)
     }
 
+    func delete(for id: UUID) {
+        try? FileManager.default.removeItem(at: url(id))
+    }
+
     func load(for id: UUID) throws -> DocumentText? {
         guard FileManager.default.fileExists(atPath: url(id).path) else { return nil }
         return try JSONDecoder().decode(DocumentText.self, from: Data(contentsOf: url(id)))

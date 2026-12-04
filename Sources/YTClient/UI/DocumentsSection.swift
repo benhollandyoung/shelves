@@ -37,12 +37,25 @@ struct DocumentsSection: View {
                         .contextMenu {
                             Button("Remove from shelf", role: .destructive) {
                                 model.library.removeDocument(document.id, from: folder.id)
+                                discardFilesIfUnused(document)
                             }
                         }
                         Divider()
                     }
                 }
             }
+        }
+    }
+}
+
+extension DocumentsSection {
+    /// Deletes the document's files once no shelf still holds it.
+    func discardFilesIfUnused(_ document: Document) {
+        let stillHeld = model.library.folders.contains { $0.documents.contains { $0.id == document.id } }
+        guard !stillHeld else { return }
+        model.documentTexts.delete(for: document.id)
+        if let name = document.fileName {
+            try? FileManager.default.removeItem(at: DocumentFiles.url(for: name))
         }
     }
 }

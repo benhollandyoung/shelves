@@ -125,7 +125,7 @@ final class AppModel {
         playback = PlaybackStore(url: directory.appendingPathComponent("playback.json"))
         vocabulary = VocabularyStore(url: directory.appendingPathComponent("vocabulary.json"))
         flashcards = FlashcardStore(directory: directory)
-        documentTexts = DocumentTextStore(directory: DocumentFiles.directory)
+        documentTexts = DocumentTextStore(directory: directory.appendingPathComponent("Documents", isDirectory: true))
         geminiKey = UserDefaults.standard.string(forKey: Self.geminiKeyDefault) ?? ""
         interestStore = JSONStore(url: directory.appendingPathComponent("interests.json"))
         quota = QuotaMeter(url: directory.appendingPathComponent("quota.json"))
@@ -146,7 +146,7 @@ final class AppModel {
 
     /// The most recent session, shown as "pick up where you left off".
     var lastSession: WatchSession? {
-        viewing.data.sessions.max { $0.startedAt < $1.startedAt }
+        viewing.data.sessions.filter { $0.contentKind == nil }.max { $0.startedAt < $1.startedAt }
     }
 
     func review(containing date: Date) -> WeeklyReview {

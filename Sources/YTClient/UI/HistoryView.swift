@@ -72,7 +72,15 @@ struct HistoryView: View {
         let video = Video(id: entry.videoID, title: entry.title, channel: entry.channel,
                           publishedAt: nil, durationSeconds: 0, viewCount: nil, categoryID: nil)
         return HStack(spacing: 14) {
-            Thumbnail(url: video.thumbnailURL, seconds: 0, width: 132)
+            if let kind = entry.documentKind {
+                Image(systemName: kind == .pdf ? "doc.richtext" : "newspaper")
+                    .font(.largeTitle)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 132, height: 74)
+                    .background(Theme.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else {
+                Thumbnail(url: video.thumbnailURL, seconds: 0, width: 132)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.title)
                     .font(.system(.headline, design: .serif))
@@ -86,7 +94,7 @@ struct HistoryView: View {
             }
             Spacer()
             Button {
-                openWindow(value: PlaySession(title: entry.title, videos: [video]))
+                open(entry, video: video)
             } label: {
                 Label("Play", systemImage: "play.fill")
             }
@@ -99,11 +107,21 @@ struct HistoryView: View {
             Button("Open channel") {
                 model.route = .channel(ChannelRef(name: entry.channel, id: entry.channelID))
             }
-            Button("Play again") { openWindow(value: PlaySession(title: entry.title, videos: [video])) }
+            Button(entry.documentKind == nil ? "Play again" : "Open again") { open(entry, video: video) }
             Divider()
             Button("Remove from history", role: .destructive) {
                 model.viewing.removeHistory(videoID: entry.videoID, onDayOf: day)
             }
+        }
+    }
+
+    /// Reading entries reopen in the reader. Videos reopen in the player, resuming where they stopped.
+    private func open(_ entry: HistoryEntry, video: Video) {
+        if entry.documentKind != nil {
+            guard let id = UUID(uuidString: entry.videoID) else { return }
+            openWindow(value: ReaderRef(documentID: id, folderID: nil))
+        } else {
+            openWindow(value: PlaySession(title: entry.title, videos: [video]))
         }
     }
 

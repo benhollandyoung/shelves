@@ -8,6 +8,8 @@ struct HistoryEntry: Identifiable, Hashable {
     let channelID: String?
     let lastWatched: Date
     let seconds: Int
+    /// Set for reading sessions. `videoID` then holds the document's ID.
+    var documentKind: DocumentKind? = nil
 
     var id: String { videoID }
 }
@@ -35,7 +37,8 @@ enum WatchHistory {
                     channel: latest.channel,
                     channelID: latest.channelID,
                     lastWatched: latest.startedAt,
-                    seconds: parts.reduce(0) { $0 + $1.seconds }
+                    seconds: parts.reduce(0) { $0 + $1.seconds },
+                    documentKind: latest.contentKind
                 )
             }
             return HistoryDay(day: day, entries: entries.sorted { $0.lastWatched > $1.lastWatched })
