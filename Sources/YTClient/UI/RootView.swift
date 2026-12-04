@@ -96,6 +96,7 @@ struct Sidebar: View {
                 Label("History", systemImage: "clock.arrow.circlepath")
                     .tag(Route.history)
                 Label("Vocabulary", systemImage: "character.book.closed")
+                    .badge(model.flashcards.cards.count)
                     .tag(Route.vocabulary)
             }
         }

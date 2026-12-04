@@ -161,3 +161,49 @@ enum PhraseCheck {
         wordCount(text) > longThreshold
     }
 }
+
+/// A key press in the transcript that the explain flow may use.
+enum ExplainKey: Equatable {
+    case returnKey
+    case escape
+    case character(Character)
+}
+
+/// What a key press in the explain flow does.
+enum ExplainAction: Equatable {
+    case explain
+    case makeFlashcard
+    case saveVocabulary
+    case close
+}
+
+/// Maps keys to explain actions. Return explains a selection. Escape closes an open explanation.
+/// F and S make a flashcard or save to vocabulary, but only while an explanation is open.
+enum ExplainShortcut {
+    static func action(for key: ExplainKey, hasSelection: Bool, popoverOpen: Bool) -> ExplainAction? {
+        switch key {
+        case .returnKey:
+            return hasSelection ? .explain : nil
+        case .escape:
+            return popoverOpen ? .close : nil
+        case .character(let c):
+            guard popoverOpen else { return nil }
+            switch String(c).lowercased() {
+            case "f": return .makeFlashcard
+            case "s": return .saveVocabulary
+            default: return nil
+            }
+        }
+    }
+}
+
+/// The phrase and explanation as the user leaves them in the explanation card, ready to save.
+/// Nil when either is empty, because a card needs both.
+enum ExplainCardText {
+    static func cleaned(front: String, back: String) -> (front: String, back: String)? {
+        let f = front.trimmingCharacters(in: .whitespacesAndNewlines)
+        let b = back.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !f.isEmpty, !b.isEmpty else { return nil }
+        return (f, b)
+    }
+}
