@@ -16,6 +16,8 @@ struct ArticleReaderView: View {
     @State private var started = Date()
     @State private var flushedSeconds = 0
     @State private var ticker = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
+    @State private var showContents = false
+    @State private var showNotes = false
 
     private var sourceURL: URL? {
         document.sourceURL.flatMap(URL.init(string:))
@@ -34,6 +36,10 @@ struct ArticleReaderView: View {
             }
         }
         .navigationTitle(document.title)
+        .inspector(isPresented: $showNotes) {
+            NotesPane(video: document.noteTarget)
+                .inspectorColumnWidth(min: 260, ideal: 320, max: 480)
+        }
         .toolbar {
             if let sourceURL {
                 ToolbarItem {
@@ -45,6 +51,9 @@ struct ArticleReaderView: View {
                     .help("Open the original page in your browser")
                     .tint(Theme.accent)
                 }
+            }
+            ToolbarItemGroup {
+                ReaderToggles(showContents: $showContents, showNotes: $showNotes)
             }
         }
         .onAppear {
@@ -60,8 +69,25 @@ struct ArticleReaderView: View {
         segments = text?.segments ?? []
     }
 
+    /// The article's headings, as a contents list. Each heading is a segment starting with '#'.
+    private func outlineItems(_ segments: [String]) -> [OutlineItem] {
+        segments.enumerated().compactMap { index, text in
+            let level = text.prefix(while: { $0 == "#" }).count
+            guard level > 0 else { return nil }
+            let title = text.dropFirst(level).drop(while: { $0 == " " })
+            return OutlineItem(id: index, title: String(title), depth: level - 1)
+        }
+    }
+
     private func reader(_ segments: [String]) -> some View {
         ScrollViewReader { proxy in
+          HStack(spacing: 0) {
+            if showContents {
+                ReaderOutline(title: "Contents", items: outlineItems(segments)) { item in
+                    withAnimation { proxy.scrollTo(item.id, anchor: .top) }
+                }
+                Divider()
+            }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     ForEach(segments.indices, id: \.self) { index in
@@ -89,6 +115,7 @@ struct ArticleReaderView: View {
                     proxy.scrollTo(target, anchor: .top)
                 }
             }
+          }
         }
     }
 
