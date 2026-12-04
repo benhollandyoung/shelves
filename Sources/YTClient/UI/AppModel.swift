@@ -48,6 +48,8 @@ final class AppModel {
     let playback: PlaybackStore
     let vocabulary: VocabularyStore
     let flashcards: FlashcardStore
+    /// Extracted text of imported documents, kept beside their files.
+    let documentTexts: DocumentTextStore
     let quota: QuotaMeter
     let goals: GoalStore
     /// The extracted text of articles and PDFs, kept beside the library.
@@ -124,6 +126,7 @@ final class AppModel {
         playback = PlaybackStore(url: directory.appendingPathComponent("playback.json"))
         vocabulary = VocabularyStore(url: directory.appendingPathComponent("vocabulary.json"))
         flashcards = FlashcardStore(directory: directory)
+        documentTexts = DocumentTextStore(directory: DocumentFiles.directory)
         geminiKey = UserDefaults.standard.string(forKey: Self.geminiKeyDefault) ?? ""
         interestStore = JSONStore(url: directory.appendingPathComponent("interests.json"))
         quota = QuotaMeter(url: directory.appendingPathComponent("quota.json"))

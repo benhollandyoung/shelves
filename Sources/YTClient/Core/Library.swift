@@ -275,6 +275,19 @@ final class Library {
         persist()
     }
 
+    /// Changes one document wherever it sits on a shelf. Returns false if no shelf holds it.
+    @discardableResult
+    func updateDocument(_ documentID: Document.ID, _ change: (inout Document) -> Void) -> Bool {
+        for i in folders.indices {
+            if let j = folders[i].documents.firstIndex(where: { $0.id == documentID }) {
+                change(&folders[i].documents[j])
+                persist()
+                return true
+            }
+        }
+        return false
+    }
+
     /// Shelves that hold this video directly, so the UI can show a saved state.
     func folderIDs(containing videoID: String) -> Set<Folder.ID> {
         Set(folders.filter { $0.videos.contains { $0.id == videoID } }.map(\.id))
