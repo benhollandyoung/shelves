@@ -16,7 +16,7 @@ enum PDFImport {
         let name = url.lastPathComponent
         let status = ImportStatusPanel(fileName: name)
         status.show()
-        Task { @MainActor in
+        Task<Void, Never> { @MainActor in
             do {
                 _ = try await PDFImporter.importPDF(
                     at: url,

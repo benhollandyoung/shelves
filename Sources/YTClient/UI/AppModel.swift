@@ -53,7 +53,6 @@ final class AppModel {
     let quota: QuotaMeter
     let goals: GoalStore
     /// The extracted text of articles and PDFs, kept beside the library.
-    let documentTexts: DocumentTextStore
     let search: SearchModel
     private let interestStore: JSONStore<InterestProfile>
 
@@ -131,7 +130,6 @@ final class AppModel {
         interestStore = JSONStore(url: directory.appendingPathComponent("interests.json"))
         quota = QuotaMeter(url: directory.appendingPathComponent("quota.json"))
         goals = GoalStore(url: directory.appendingPathComponent("goals.json"))
-        documentTexts = DocumentTextStore(directory: DocumentFiles.directory)
 
         let loaded = (try? interestStore.load()) ?? InterestProfile.seed
         interests = loaded
