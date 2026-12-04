@@ -4,6 +4,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     /// Local to this window, so the editor doesn't also open in the main window.
     @State private var editing: InterestEditTarget?
+    @AppStorage("showGoals") private var showGoals = false
 
     var body: some View {
         @Bindable var model = model
@@ -15,6 +16,15 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             } header: {
                 Text("Search")
+            }
+
+            Section {
+                QuotaReadout()
+            } header: {
+                Text("Quota")
+            } footer: {
+                Text("An estimate. This app counts only its own requests, so it can miss use from other apps or keys. Google’s quota page in the Cloud Console is the source of truth.")
+                    .font(.caption)
             }
 
             Section {
@@ -37,12 +47,78 @@ struct SettingsView: View {
                 Text("Results that match an interest rank first, and the weekly review breaks your time down by interest. A video matches by a keyword in its title or channel, or by its channel being on an interest’s list.")
                     .font(.caption)
             }
+
+            Section {
+                Toggle("Show weekly goals", isOn: $showGoals)
+            } footer: {
+                Text("Adds a Goals this week card to the Desk. Off by default.")
+                    .font(.caption)
+            }
+
+            if showGoals {
+                Section {
+                    ForEach(model.interests.enabled) { interest in
+                        GoalRow(interest: interest)
+                    }
+                    if model.interests.enabled.isEmpty {
+                        Text("Turn on an interest to set a goal for it.")
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Weekly goals")
+                } footer: {
+                    Text("Minutes of watching per week for each interest. 0 means no goal.")
+                        .font(.caption)
+                }
+            }
         }
         .formStyle(.grouped)
         .frame(width: 560, height: 680)
         .sheet(item: $editing) { target in
             InterestEditorSheet(target: target)
                 .environment(model)
+        }
+    }
+}
+
+/// Estimated quota for today. Refreshes every few seconds while Settings is open.
+private struct QuotaReadout: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 5)) { context in
+            let used = model.quota.used(on: context.date)
+            let limit = QuotaCost.dailyLimit
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Used today (estimate): \(used.formatted()) of \(limit.formatted()) units")
+                    .monospacedDigit()
+                ProgressView(value: Double(min(used, limit)), total: Double(limit))
+                    .tint(Theme.accent)
+                Text("\(model.quota.remaining(on: context.date).formatted()) left today")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+private struct GoalRow: View {
+    let interest: Interest
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let binding = Binding(
+            get: { model.goals.minutes(for: interest.id) },
+            set: { model.goals.set($0, for: interest.id) }
+        )
+        Stepper(value: binding, in: GoalMath.goalRange, step: GoalMath.goalStep) {
+            HStack {
+                Text(interest.label)
+                Spacer()
+                Text(binding.wrappedValue == 0 ? "No goal" : "\(GoalMath.formatMinutes(binding.wrappedValue)) a week")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
         }
     }
 }
