@@ -62,6 +62,10 @@ struct YouTubeAPI {
         return params
     }
 
+    func getJSON<T: Decodable>(_ path: String, _ query: [URLQueryItem]) async throws -> T {
+        try await get(path, query)
+    }
+
     private func get<T: Decodable>(_ path: String, _ query: [URLQueryItem]) async throws -> T {
         var comps = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         comps.queryItems = query + [.init(name: "key", value: apiKey)]
@@ -143,4 +147,52 @@ func parseISODuration(_ iso: String) -> Int {
         number = 0
     }
     return total
+}
+
+/// A channel found by name search.
+struct ChannelCandidate: Equatable {
+    let id: String
+    let title: String
+}
+
+/// Chooses the channel that matches a name: an exact title match (ignoring case) first,
+/// otherwise the search's top result.
+func pickChannel(named name: String, from candidates: [ChannelCandidate]) -> String? {
+    let wanted = name.trimmingCharacters(in: .whitespaces)
+    if let exact = candidates.first(where: { $0.title.caseInsensitiveCompare(wanted) == .orderedSame }) {
+        return exact.id
+    }
+    return candidates.first?.id
+}
+
+extension YouTubeAPI {
+    /// Looks a channel up by name. One search, costing 100 quota units.
+    func findChannelID(named name: String) async throws -> String? {
+        guard !apiKey.isEmpty else { throw YTError.missingKey }
+        let params: [URLQueryItem] = [
+            .init(name: "part", value: "snippet"),
+            .init(name: "type", value: "channel"),
+            .init(name: "q", value: name),
+            .init(name: "maxResults", value: "5"),
+        ]
+        let response: ChannelSearchResponse = try await getJSON("search", params)
+        let candidates = response.items.compactMap { item -> ChannelCandidate? in
+            guard let id = item.id.channelId else { return nil }
+            return ChannelCandidate(id: id, title: item.snippet.channelTitle ?? item.snippet.title ?? "")
+        }
+        return pickChannel(named: name, from: candidates)
+    }
+}
+
+struct ChannelSearchResponse: Decodable {
+    let items: [Item]
+    struct Item: Decodable {
+        let id: ID
+        let snippet: Snippet
+    }
+    struct ID: Decodable { let channelId: String? }
+    struct Snippet: Decodable {
+        let title: String?
+        let channelTitle: String?
+    }
 }

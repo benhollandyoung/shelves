@@ -6,6 +6,7 @@ struct ChannelView: View {
 
     @Environment(AppModel.self) private var model
     @State private var videos: [Video] = []
+    @State private var channelID: String?
     @State private var isLoading = false
     @State private var errorMessage: String?
 
@@ -30,11 +31,11 @@ struct ChannelView: View {
                 Text(channel.name)
                     .font(Theme.titleFont(28))
                     .lineLimit(2)
-                Text(channel.id == nil ? "Latest uploads from a search by name" : "Latest uploads")
+                Text("Latest uploads")
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if let url = channel.youTubeURL {
+            if let url = channelID.flatMap({ URL(string: "https://www.youtube.com/channel/\($0)") }) {
                 Button {
                     NSWorkspace.shared.open(url)
                 } label: {
@@ -78,11 +79,23 @@ struct ChannelView: View {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
-        var filters = SearchFilters(category: .any, order: .date, recency: .any, length: .any, requireCaptions: false)
-        filters.channelID = channel.id
-        let query = channel.id == nil ? channel.name : ""
         do {
-            videos = try await YouTubeAPI(apiKey: model.apiKey).search(query, filters: filters)
+            // Channels seen before IDs were recorded are looked up by name first.
+            let id: String
+            if let known = channel.id {
+                id = known
+            } else {
+                guard let found = try await YouTubeAPI(apiKey: model.apiKey).findChannelID(named: channel.name) else {
+                    videos = []
+                    errorMessage = "No channel called “\(channel.name)” was found."
+                    return
+                }
+                id = found
+            }
+            channelID = id
+            var filters = SearchFilters(category: .any, order: .date, recency: .any, length: .any, requireCaptions: false)
+            filters.channelID = id
+            videos = try await YouTubeAPI(apiKey: model.apiKey).search("", filters: filters)
         } catch {
             videos = []
             errorMessage = error.localizedDescription
