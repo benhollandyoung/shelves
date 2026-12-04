@@ -14,9 +14,21 @@ struct PlayerWindow: View {
     @State private var showTranscript = false
     @State private var showNotes = false
     @State private var bridge = PlayerBridge()
+    /// Speed chosen in this window. It is not saved anywhere.
+    @State private var rate: Double = 1
+    /// Last playback time the embed reported, used by the transcript and the arrow-key seeks.
+    @State private var currentTime: Double = 0
+    /// Autoplay starts the video, so assume playing until the embed says otherwise.
+    @State private var isPlaying = true
 
     /// Transcript and notes attach to one video, so they only exist for single-video windows.
     private var single: Video? { session.videos.count == 1 ? session.videos.first : nil }
+
+    /// Chapters come from the single video's transcript. Empty when there are none.
+    private var chapters: [Chapter] {
+        guard let single else { return [] }
+        return transcriptChapters(in: model.annotations.transcript(for: single.id))
+    }
 
     /// Where the first video was last left. Nil means it starts from the beginning.
     private var resumeStart: Int? {
@@ -30,7 +42,7 @@ struct PlayerWindow: View {
     var body: some View {
         HStack(spacing: 0) {
             if showTranscript, let video = single {
-                TranscriptPane(video: video, onSeek: { bridge.seek(to: $0) })
+                TranscriptPane(video: video, currentTime: currentTime, onSeek: jump(to:))
                     .frame(width: 300)
                 Divider()
             }
@@ -38,12 +50,29 @@ struct PlayerWindow: View {
                 videoIDs: session.videos.map(\.id),
                 bridge: bridge,
                 startSeconds: resumeStart,
-                onPosition: { seconds in
+                onStatus: { time, state in
+                    currentTime = time
+                    if let state, let playing = isPlayingState(state) { isPlaying = playing }
                     guard let first = session.videos.first else { return }
-                    model.playback.record(videoID: first.id, seconds: seconds, duration: first.durationSeconds)
+                    model.playback.record(videoID: first.id, seconds: time, duration: first.durationSeconds)
                 }
             )
                 .frame(minWidth: 480, minHeight: 270)
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(.space) {
+            if isPlaying { bridge.pause() } else { bridge.play() }
+            isPlaying.toggle()
+            return .handled
+        }
+        .onKeyPress(.leftArrow) {
+            jump(to: skippedTime(from: currentTime, by: -5))
+            return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            jump(to: skippedTime(from: currentTime, by: 5))
+            return .handled
         }
         .inspector(isPresented: $showNotes) {
             if let video = single {
@@ -58,8 +87,12 @@ struct PlayerWindow: View {
             model.playback.flush()
         }
         .toolbar {
-            if let video = single {
-                ToolbarItemGroup {
+            ToolbarItemGroup {
+                speedMenu
+                if let video = single {
+                    if !chapters.isEmpty {
+                        chaptersMenu
+                    }
                     Toggle(isOn: $showTranscript) {
                         Label("Transcript", systemImage: "sidebar.leading")
                     }
@@ -76,6 +109,43 @@ struct PlayerWindow: View {
                 }
             }
         }
+    }
+
+    private var speedMenu: some View {
+        Menu {
+            ForEach(playbackRates, id: \.self) { option in
+                Button {
+                    rate = option
+                    bridge.setRate(option)
+                } label: {
+                    if option == rate {
+                        Label(rateLabel(option), systemImage: "checkmark")
+                    } else {
+                        Text(rateLabel(option))
+                    }
+                }
+            }
+        } label: {
+            Label(rateLabel(rate), systemImage: "speedometer")
+        }
+        .help("Playback speed")
+    }
+
+    private var chaptersMenu: some View {
+        Menu {
+            ForEach(Array(chapters.enumerated()), id: \.offset) { _, chapter in
+                Button(chapter.title) { jump(to: chapter.start) }
+            }
+        } label: {
+            Label("Chapters", systemImage: "list.bullet.indent")
+        }
+        .help("Jump to a chapter")
+    }
+
+    /// Seeks the embed and updates the local time at once, so a quick second key press starts from the right place.
+    private func jump(to seconds: Int) {
+        bridge.seek(to: seconds)
+        currentTime = Double(seconds)
     }
 
     private func flush() {
@@ -96,17 +166,34 @@ struct PlayerWindow: View {
     }
 }
 
-/// Lets SwiftUI views talk to the embedded player. Seeking goes through YouTube's embed API.
+/// Lets SwiftUI views talk to the embedded player. Commands go through YouTube's embed API via postMessage.
 @MainActor
 final class PlayerBridge {
     weak var web: WKWebView?
 
     func seek(to seconds: Int) {
+        command("seekTo", args: "[\(seconds), true]")
+    }
+
+    func setRate(_ rate: Double) {
+        command("setPlaybackRate", args: "[\(rate)]")
+    }
+
+    func play() {
+        command("playVideo", args: "[]")
+    }
+
+    func pause() {
+        command("pauseVideo", args: "[]")
+    }
+
+    /// `args` is already-formatted JavaScript array text. `name` is a fixed embed API function name.
+    private func command(_ name: String, args: String) {
         let js = """
         (function () {
           var f = document.querySelector('iframe');
           if (f && f.contentWindow) {
-            f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [\(seconds), true] }), '*');
+            f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: '\(name)', args: \(args) }), '*');
           }
         })();
         """
@@ -115,12 +202,13 @@ final class PlayerBridge {
 }
 
 /// YouTube's privacy-enhanced embed in WKWebView. The first ID plays, and `playlist=` queues the rest.
-/// `start` resumes the first video. Playback time comes back through the embed API's infoDelivery events.
+/// `start` resumes the first video. Playback time and state come back through the embed API's infoDelivery events.
 struct EmbeddedPlayer: NSViewRepresentable {
     let videoIDs: [String]
     let bridge: PlayerBridge
     var startSeconds: Int?
-    var onPosition: ((Double) -> Void)?
+    /// Called with the playback time in seconds, and the embed's playerState when it reported one.
+    var onStatus: ((Double, Int?) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -139,7 +227,7 @@ struct EmbeddedPlayer: NSViewRepresentable {
     }
 
     func updateNSView(_ web: WKWebView, context: Context) {
-        context.coordinator.onPosition = onPosition
+        context.coordinator.onStatus = onStatus
         guard context.coordinator.loaded != videoIDs, let first = videoIDs.first else { return }
         context.coordinator.loaded = videoIDs
 
@@ -148,7 +236,7 @@ struct EmbeddedPlayer: NSViewRepresentable {
         let rest = videoIDs.dropFirst()
         if !rest.isEmpty { src += "&playlist=" + rest.joined(separator: ",") }
 
-        // Asks the embed for playback time every few seconds and forwards it to Swift.
+        // Asks the embed for playback time every few seconds and forwards it to Swift, with its play state.
         let html = """
         <!doctype html><html><head><meta name="viewport" content="width=device-width">
         <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
@@ -163,7 +251,10 @@ struct EmbeddedPlayer: NSViewRepresentable {
             var d = e.data;
             try { if (typeof d === 'string') d = JSON.parse(d); } catch (err) { return; }
             if (d && d.event === 'infoDelivery' && d.info && typeof d.info.currentTime === 'number') {
-              window.webkit.messageHandlers.position.postMessage(d.info.currentTime);
+              window.webkit.messageHandlers.position.postMessage({
+                time: d.info.currentTime,
+                state: typeof d.info.playerState === 'number' ? d.info.playerState : null
+              });
             }
           });
           function listen() {
@@ -178,7 +269,7 @@ struct EmbeddedPlayer: NSViewRepresentable {
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         var loaded: [String]?
-        var onPosition: ((Double) -> Void)?
+        var onStatus: ((Double, Int?) -> Void)?
 
         /// Links the user follows, and new windows, leave for the browser. The embed's own frames load as normal.
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
@@ -207,11 +298,9 @@ struct EmbeddedPlayer: NSViewRepresentable {
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            if let seconds = message.body as? Double {
-                onPosition?(seconds)
-            } else if let number = message.body as? NSNumber {
-                onPosition?(number.doubleValue)
-            }
+            guard let body = message.body as? [String: Any],
+                  let time = (body["time"] as? NSNumber)?.doubleValue else { return }
+            onStatus?(time, (body["state"] as? NSNumber)?.intValue)
         }
     }
 }
