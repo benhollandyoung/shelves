@@ -96,6 +96,9 @@ struct HistoryView: View {
         }
         .padding(.vertical, 4)
         .contextMenu {
+            Button("Open channel") {
+                model.route = .channel(ChannelRef(name: entry.channel, id: nil))
+            }
             Button("Play again") { openWindow(value: PlaySession(title: entry.title, videos: [video])) }
             Divider()
             Button("Remove from history", role: .destructive) {

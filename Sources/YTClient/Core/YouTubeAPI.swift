@@ -21,22 +21,7 @@ struct YouTubeAPI {
     func search(_ query: String, filters: SearchFilters) async throws -> [Video] {
         guard !apiKey.isEmpty else { throw YTError.missingKey }
 
-        var params: [URLQueryItem] = [
-            .init(name: "part", value: "snippet"),
-            .init(name: "type", value: "video"),
-            .init(name: "q", value: query),
-            .init(name: "maxResults", value: "50"),
-            .init(name: "order", value: filters.order.rawValue),
-        ]
-        if let cat = filters.category.apiID {
-            params.append(.init(name: "videoCategoryId", value: cat))
-        }
-        if let cutoff = filters.recency.cutoff(from: Date()) {
-            params.append(.init(name: "publishedAfter", value: ISO8601DateFormatter().string(from: cutoff)))
-        }
-        if filters.requireCaptions {
-            params.append(.init(name: "videoCaption", value: "closedCaption"))
-        }
+        let params = Self.queryItems(query: query, filters: filters)
 
         // search.list costs 100 quota units; videos.list costs 1. Keep the search count low.
         let hits: SearchResponse = try await get("search", params)
@@ -50,6 +35,31 @@ struct YouTubeAPI {
         // videos.list doesn't preserve search order, so restore it.
         let byID = Dictionary(details.items.map { ($0.id, $0.video) }, uniquingKeysWith: { first, _ in first })
         return ids.compactMap { byID[$0] }.filter(filters.accepts)
+    }
+
+    /// Builds the search.list parameters. Pure, so it can be tested without the network.
+    static func queryItems(query: String, filters: SearchFilters) -> [URLQueryItem] {
+        var params: [URLQueryItem] = [
+            .init(name: "part", value: "snippet"),
+            .init(name: "type", value: "video"),
+            .init(name: "maxResults", value: "50"),
+            .init(name: "order", value: filters.order.rawValue),
+        ]
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { params.append(.init(name: "q", value: text)) }
+        if let channel = filters.channelID {
+            params.append(.init(name: "channelId", value: channel))
+        }
+        if let cat = filters.category.apiID {
+            params.append(.init(name: "videoCategoryId", value: cat))
+        }
+        if let cutoff = filters.recency.cutoff(from: Date()) {
+            params.append(.init(name: "publishedAfter", value: ISO8601DateFormatter().string(from: cutoff)))
+        }
+        if filters.requireCaptions {
+            params.append(.init(name: "videoCaption", value: "closedCaption"))
+        }
+        return params
     }
 
     private func get<T: Decodable>(_ path: String, _ query: [URLQueryItem]) async throws -> T {
@@ -95,6 +105,7 @@ private struct VideosResponse: Decodable {
             let channelTitle: String
             let publishedAt: String
             let categoryId: String?
+            let channelId: String?
         }
         struct Details: Decodable { let duration: String }
         struct Stats: Decodable { let viewCount: String? }
@@ -107,7 +118,8 @@ private struct VideosResponse: Decodable {
                 publishedAt: ISO8601DateFormatter().date(from: snippet.publishedAt),
                 durationSeconds: parseISODuration(contentDetails.duration),
                 viewCount: statistics?.viewCount.flatMap(Int.init),
-                categoryID: snippet.categoryId
+                categoryID: snippet.categoryId,
+                channelID: snippet.channelId
             )
         }
     }

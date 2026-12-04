@@ -60,6 +60,7 @@ struct RootView: View {
         case .folder(let id): FolderDetailView(folderID: id)
         case .review: ReviewView()
         case .history: HistoryView()
+        case .channel(let channel): ChannelView(channel: channel)
         }
     }
 }

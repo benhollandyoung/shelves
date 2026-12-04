@@ -9,6 +9,8 @@ struct Video: Identifiable, Codable, Hashable {
     var durationSeconds: Int
     var viewCount: Int?
     var categoryID: String?
+    /// YouTube's channel ID, when known. Used to open the channel page.
+    var channelID: String? = nil
 
     var thumbnailURL: URL { URL(string: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg")! }
     var searchableText: String { "\(title) \(channel)" }
@@ -125,6 +127,8 @@ struct SearchFilters: Equatable {
     var recency: Recency = .any
     var length: Length = .any
     var requireCaptions = true
+    /// Set when browsing one channel. Not offered in the filter bar.
+    var channelID: String? = nil
 
     func accepts(_ video: Video) -> Bool {
         let b = length.bounds
@@ -142,4 +146,15 @@ func formatMinutes(_ seconds: Int) -> String {
     let minutes = Int((Double(seconds) / 60).rounded())
     if minutes >= 60 { return "\(minutes / 60)h \(minutes % 60)m" }
     return "\(minutes)m"
+}
+
+/// A channel to browse. `id` is nil when we only know the name, such as a channel typed into an interest.
+struct ChannelRef: Hashable, Codable {
+    var name: String
+    var id: String?
+
+    var youTubeURL: URL? {
+        guard let id else { return nil }
+        return URL(string: "https://www.youtube.com/channel/\(id)")
+    }
 }

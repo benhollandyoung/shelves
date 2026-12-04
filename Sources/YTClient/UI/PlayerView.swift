@@ -131,6 +131,8 @@ struct EmbeddedPlayer: NSViewRepresentable {
         config.allowsAirPlayForMediaPlayback = true
         config.userContentController.add(context.coordinator, name: "position")
         let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = context.coordinator
+        web.uiDelegate = context.coordinator
         bridge.web = web
         return web
     }
@@ -173,9 +175,35 @@ struct EmbeddedPlayer: NSViewRepresentable {
         web.loadHTMLString(html, baseURL: URL(string: "https://ytclient.local/"))
     }
 
-    final class Coordinator: NSObject, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         var loaded: [String]?
         var onPosition: ((Double) -> Void)?
+
+        /// Links the user follows, and new windows, leave for the browser. The embed's own frames load as normal.
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = navigationAction.request.url else {
+                decisionHandler(.cancel)
+                return
+            }
+            let isUserLink = navigationAction.navigationType == .linkActivated
+            let isTopLevel = navigationAction.targetFrame?.isMainFrame ?? true
+            if (isTopLevel || isUserLink) && !EmbedPolicy.allowsInside(url) {
+                NSWorkspace.shared.open(url)
+                decisionHandler(.cancel)
+            } else {
+                decisionHandler(.allow)
+            }
+        }
+
+        /// "Open in new window" and links with target=_blank. Hand them to the browser.
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                     for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if let url = navigationAction.request.url {
+                NSWorkspace.shared.open(url)
+            }
+            return nil
+        }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             if let seconds = message.body as? Double {

@@ -43,9 +43,15 @@ struct VideoRow: View {
                 Text(video.title)
                     .font(.system(.headline, design: .serif))
                     .lineLimit(2)
-                Text(video.channel)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Button {
+                    model.route = .channel(ChannelRef(name: video.channel, id: video.channelID))
+                } label: {
+                    Text(video.channel)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Open this channel")
                 HStack(spacing: 8) {
                     if let interest {
                         Text(interest.label)
@@ -76,6 +82,9 @@ struct VideoRow: View {
         .onTapGesture(count: 2, perform: play)
         .contextMenu {
             Button("Play", action: play)
+            Button("Open channel") {
+                model.route = .channel(ChannelRef(name: video.channel, id: video.channelID))
+            }
             Divider()
             SaveMenuItems(video: video)
             Divider()
