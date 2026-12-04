@@ -1,4 +1,4 @@
-// Draws the YT Client app icon and writes Resources/AppIcon.icns.
+// Draws the Shelves app icon and writes Resources/AppIcon.icns.
 // Run from the project root:  swift scripts/make_icon.swift
 import Foundation
 import CoreGraphics

@@ -1,4 +1,4 @@
-# YT Client: design notes
+# Shelves: design notes
 
 **Job of the app:** find what you came for, watch it, and see whether your time went where you meant it to. There are no modes.
 

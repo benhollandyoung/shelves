@@ -12,7 +12,7 @@ struct YTClientApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("YT Client", id: "main") {
+        WindowGroup("Shelves", id: "main") {
             RootView()
                 .environment(model)
                 .frame(minWidth: 1000, minHeight: 660)

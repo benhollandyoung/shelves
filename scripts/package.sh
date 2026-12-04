@@ -1,12 +1,12 @@
 #!/bin/bash
-# Builds a release and assembles "build/YT Client.app" with its icon and Info.plist.
+# Builds a release and assembles "build/Shelves.app" with its icon and Info.plist.
 # Usage: scripts/package.sh [--zip]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 swift build -c release
 
-APP="build/YT Client.app"
+APP="build/Shelves.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp ".build/release/YTClient" "$APP/Contents/MacOS/YTClient"
@@ -20,6 +20,6 @@ codesign --force --deep --sign - "$APP"
 echo "Built $APP"
 
 if [[ "${1:-}" == "--zip" ]]; then
-    ditto -c -k --keepParent "$APP" "build/YT-Client.zip"
-    echo "Zipped build/YT-Client.zip"
+    ditto -c -k --keepParent "$APP" "build/Shelves.zip"
+    echo "Zipped build/Shelves.zip"
 fi

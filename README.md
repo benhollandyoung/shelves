@@ -1,4 +1,4 @@
-# YT Client
+# Shelves
 
 A native macOS app for watching YouTube without the website. Search, keep videos on shelves,
 take notes, and see where your watching time went.
@@ -32,7 +32,7 @@ your shelves, and a summary of the week. Nothing scrolls endlessly.
 1. Create a project in the [Google Cloud Console](https://console.cloud.google.com/).
 2. Enable **YouTube Data API v3** for it.
 3. Create an API key under *Credentials*.
-4. Paste it into the app under **YT Client → Settings → Search**.
+4. Paste it into the app under **Shelves → Settings → Search**.
 
 The free quota is 10,000 units a day. A search costs 100 units, so you get roughly 100 fresh
 searches a day. Repeat searches are served from a cache.
@@ -49,8 +49,8 @@ swift run YTClient         # run from the terminal
 To make a double-clickable app:
 
 ```bash
-scripts/package.sh         # builds build/YT Client.app
-scripts/package.sh --zip   # also zips it
+scripts/package.sh         # builds build/Shelves.app
+scripts/package.sh --zip   # also zips it to build/Shelves.zip
 ```
 
 The app is signed ad hoc, so it runs on your own Mac. Distributing it to other people needs a
@@ -65,7 +65,7 @@ swift scripts/make_icon.swift
 ## Where your data lives
 
 Shelves, notes, transcripts, watch history and playback positions are stored as JSON files in
-`~/Library/Application Support/YTClient/`. Nothing is sent anywhere except the YouTube Data API
+`~/Library/Application Support/YTClient/`. The folder keeps its original name so existing data is not lost. Nothing is sent anywhere except the YouTube Data API
 requests your searches make.
 
 The player uses YouTube's embedded player with a non-persistent web data store, so no cookies or
