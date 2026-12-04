@@ -44,7 +44,7 @@ enum ExplainLanguage {
 enum GeminiPrompt {
     static func build(selection: String, context: String, language: String) -> String {
         """
-        You are a patient tutor helping someone learn a language from a video transcript.
+        You are a patient tutor helping someone learn a language from a video transcript, an article or a document.
         Explain the highlighted text for a learner. Write the explanation in \(language).
         Use three short sections with these headings: Meaning, Grammar, Translation.
         Under Grammar, name any tense, mood, case, gender, word order or idiom that matters for this phrase.
