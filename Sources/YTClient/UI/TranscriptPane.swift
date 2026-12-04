@@ -19,7 +19,6 @@ struct TranscriptPane: View {
     @Environment(AppModel.self) private var model
     @AppStorage("geminiModel") private var geminiModel = GeminiClient.defaultModel
     @AppStorage("explainLanguageMode") private var explainLanguageMode = ExplainLanguageMode.english
-    @AppStorage("targetLanguage") private var targetLanguage = ""
     @State private var showingEditor = false
     @State private var selection = ""
     @State private var selectionLine: Int?
@@ -96,7 +95,8 @@ struct TranscriptPane: View {
         explanation = .loading(phrase: phrase)
         let context = selectionLine.map { TranscriptContext.window(lines, around: $0) } ?? ""
         let client = GeminiClient(apiKey: model.geminiKey, model: geminiModel)
-        let language = ExplainLanguage.resolve(mode: explainLanguageMode, target: targetLanguage)
+        let detected = LanguageDetector.detect(lines.map(\.text).joined(separator: " "))
+        let language = ExplainLanguage.resolve(mode: explainLanguageMode, detected: detected)
         Task {
             do {
                 let text = try await client.explain(selection: phrase, context: context, language: language)

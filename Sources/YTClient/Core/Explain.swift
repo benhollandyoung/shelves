@@ -26,17 +26,17 @@ enum ExplainLanguageMode: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .english: "English"
-        case .target: "The language I'm learning"
+        case .target: "The video's language (detected)"
         }
     }
 }
 
 enum ExplainLanguage {
-    /// English, or the language being learned. Falls back to English when no target language is set.
-    static func resolve(mode: ExplainLanguageMode, target: String) -> String {
-        guard mode == .target else { return "English" }
-        let trimmed = target.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty ? "English" : trimmed
+    /// English, or the language the video is in as detected from its transcript.
+    /// Falls back to English when detection finds nothing.
+    static func resolve(mode: ExplainLanguageMode, detected: String?) -> String {
+        guard mode == .target, let detected else { return "English" }
+        return detected
     }
 }
 

@@ -7,7 +7,6 @@ struct SettingsView: View {
     @AppStorage("showGoals") private var showGoals = false
     @AppStorage("geminiModel") private var geminiModel = GeminiClient.defaultModel
     @AppStorage("explainLanguageMode") private var explainLanguageMode = ExplainLanguageMode.english
-    @AppStorage("targetLanguage") private var targetLanguage = ""
 
     var body: some View {
         @Bindable var model = model
@@ -27,10 +26,7 @@ struct SettingsView: View {
                 Picker("Explain in", selection: $explainLanguageMode) {
                     ForEach(ExplainLanguageMode.allCases) { Text($0.label).tag($0) }
                 }
-                if explainLanguageMode == .target {
-                    TextField("Language I'm learning, e.g. French", text: $targetLanguage)
-                }
-                Text("Used only when you choose Explain on highlighted transcript text. The highlighted words and the two lines either side are sent to Google's Gemini API. Get a key in Google AI Studio. Free-tier limits apply, and Google's terms govern the data.")
+                Text("Used only when you choose Explain on highlighted transcript text. The language is detected from the transcript on this Mac. The highlighted words and the two lines either side are sent to Google's Gemini API. Get a key in Google AI Studio. Free-tier limits apply, and Google's terms govern the data.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {
