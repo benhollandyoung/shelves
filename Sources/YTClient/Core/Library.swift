@@ -260,6 +260,15 @@ final class Library {
         persist()
     }
 
+    /// Records where reading stopped in a document, on whichever shelf holds it.
+    func setReadingProgress(_ documentID: Document.ID, progress: Double, lastPage: Int) {
+        guard let i = folders.firstIndex(where: { $0.documents.contains { $0.id == documentID } }),
+              let j = folders[i].documents.firstIndex(where: { $0.id == documentID }) else { return }
+        folders[i].documents[j].progress = min(max(progress, 0), 1)
+        folders[i].documents[j].lastPage = lastPage
+        persist()
+    }
+
     func removeDocument(_ documentID: Document.ID, from folderID: Folder.ID) {
         guard let i = folders.firstIndex(where: { $0.id == folderID }) else { return }
         folders[i].documents.removeAll { $0.id == documentID }
