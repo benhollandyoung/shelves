@@ -15,15 +15,30 @@ struct Flashcard: Identifiable, Codable, Hashable {
 /// Writes cards in the format Anki's text importer reads: tab-separated, with HTML enabled and the
 /// tags in the third column.
 enum AnkiExport {
-    static func text(for cards: [Flashcard]) -> String {
+    /// One row per card. With `reversed`, cards that have a translation also get a row that asks for it
+    /// on the front and the phrase on the back.
+    static func text(for cards: [Flashcard], deck: String? = nil, reversed: Bool = false) -> String {
         var lines = ["#separator:tab", "#html:true", "#tags column:3"]
-        lines += cards.map(row)
+        if let deck, !deck.trimmingCharacters(in: .whitespaces).isEmpty {
+            lines.append("#deck:\(deck.trimmingCharacters(in: .whitespaces))")
+        }
+        for card in cards {
+            lines.append(row(card))
+            if reversed, let translation = ExplanationText.translation(in: card.back) {
+                lines.append(reverseRow(card, translation: translation))
+            }
+        }
         return lines.joined(separator: "\n") + "\n"
     }
 
     static func row(_ card: Flashcard) -> String {
         let back = escape(card.back) + "<br>" + escape("Source: \(card.source)")
         return [escape(card.front), back, tags(for: card)].joined(separator: "\t")
+    }
+
+    static func reverseRow(_ card: Flashcard, translation: String) -> String {
+        let back = escape(card.front) + "<br>" + escape("Source: \(card.source)")
+        return [escape(translation), back, tags(for: card)].joined(separator: "\t")
     }
 
     /// Anki tags can't hold spaces, so each word is joined with a hyphen and lowercased.

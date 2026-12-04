@@ -120,3 +120,44 @@ enum TranscriptContext {
         return lines[low...high].map(\.text).joined(separator: " ")
     }
 }
+
+/// Pulls the parts of an explanation the flashcard exporter needs.
+enum ExplanationText {
+    /// The text under "Translation:", up to the next section heading, or nil when there is none.
+    static func translation(in text: String) -> String? {
+        let lines = text.components(separatedBy: "\n")
+        guard let start = lines.firstIndex(where: { isHeading($0, "Translation") }) else { return nil }
+        var parts: [String] = []
+        let head = lines[start].trimmingCharacters(in: .whitespaces)
+        let inline = head.dropFirst("Translation".count).drop(while: { $0 == ":" || $0 == " " })
+        if !inline.isEmpty { parts.append(String(inline)) }
+        for line in lines[(start + 1)...] {
+            if isHeading(line, "Meaning") || isHeading(line, "Grammar") { break }
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if !t.isEmpty { parts.append(t) }
+        }
+        let result = parts.joined(separator: "\n")
+        return result.isEmpty ? nil : result
+    }
+
+    private static func isHeading(_ line: String, _ word: String) -> Bool {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard t.lowercased().hasPrefix(word.lowercased()) else { return false }
+        let rest = t.dropFirst(word.count)
+        return rest.isEmpty || rest.first == ":" || rest.first == " " || rest.first == "\n"
+    }
+}
+
+/// Checks on a selected phrase.
+enum PhraseCheck {
+    static let longThreshold = 12
+
+    static func wordCount(_ text: String) -> Int {
+        text.split(whereSeparator: { $0.isWhitespace }).count
+    }
+
+    /// Long selections get vaguer explanations, so the UI suggests a shorter phrase.
+    static func isLong(_ text: String) -> Bool {
+        wordCount(text) > longThreshold
+    }
+}
