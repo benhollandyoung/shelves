@@ -3,13 +3,13 @@ import AppKit
 
 /// The tabs of the vocabulary screen.
 enum VocabularyTab: String, CaseIterable, Identifiable {
-    case words, flashcards, grammar
+    case flashcards, grammar, words
     var id: Self { self }
     var label: String {
         switch self {
-        case .words: "Words"
-        case .flashcards: "Flashcards"
+        case .flashcards: "All cards"
         case .grammar: "Grammar"
+        case .words: "Vocabulary"
         }
     }
 }
@@ -25,7 +25,7 @@ struct VocabularyView: View {
     @State private var exportOptions = FlashcardExportOptions()
     /// Set when the options sheet is confirmed, and run once the sheet has gone.
     @State private var pendingExport: FlashcardExportOptions?
-    @State private var tab: VocabularyTab = .words
+    @State private var tab: VocabularyTab = .flashcards
 
     var body: some View {
         VStack(spacing: 0) {
@@ -43,7 +43,7 @@ struct VocabularyView: View {
             case .grammar: flashcardsList(model.flashcards.cards.filter(\.isGrammar), empty: "No grammar cards yet. Cards whose explanation includes a Grammar section appear here.")
             }
         }
-        .navigationTitle("Vocabulary")
+        .navigationTitle("Flashcards")
         .toolbar {
             ToolbarItem {
                 Button {
