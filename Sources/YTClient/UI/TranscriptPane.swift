@@ -1,14 +1,6 @@
 import SwiftUI
 
-/// What the explanation card is showing.
-private enum Explanation: Equatable {
-    case none
-    case loading(phrase: String)
-    case result(phrase: String, text: String, saved: Bool)
-    case failed(phrase: String, message: String)
-}
-
-/// Left-hand transcript. Drag to select words and ask for an explanation. Timestamps seek the player.
+/// Left-hand transcript. Drag to select words, then explain them. Timestamps seek the player.
 /// The line being spoken is highlighted and followed as playback moves on.
 struct TranscriptPane: View {
     let video: Video
@@ -17,16 +9,16 @@ struct TranscriptPane: View {
     let onSeek: (Int) -> Void
 
     @Environment(AppModel.self) private var model
-    @AppStorage("geminiModel") private var geminiModel = GeminiClient.defaultModel
-    @AppStorage("explainLanguageMode") private var explainLanguageMode = ExplainLanguageMode.english
     @State private var showingEditor = false
-    @State private var selection = ""
-    @State private var selectionLine: Int?
-    @State private var explanation: Explanation = .none
-    /// Bumped for each request, so a slow answer can't replace a newer one.
-    @State private var requestID = 0
-    /// The phrase whose flashcard was last made, so the button can say so.
-    @State private var flashcardPhrase: String?
+    /// The live selection, and where it sits. Nil when nothing is selected.
+    @State private var selection: TranscriptSelection?
+    /// Where the popover points. Kept from the last explain, so it stays put while the popover is open.
+    @State private var anchor: CGRect = .zero
+    /// The explanation being shown in a popover beside the selection.
+    @State private var request: ExplainRequest?
+    @State private var requestCount = 0
+    /// F or S, pressed while the transcript has focus, for the open explanation to act on.
+    @State private var command: ExplainAction?
 
     var body: some View {
         let lines = model.annotations.transcript(for: video.id)
@@ -39,7 +31,7 @@ struct TranscriptPane: View {
                     Button("Explain") { explain(lines: lines) }
                         .buttonStyle(.glass)
                         .controlSize(.small)
-                        .disabled(selection.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(selectedPhrase == nil)
                         .help("Explain the selected words. Drag across words in the transcript to select them.")
                     Button("Edit") { showingEditor = true }
                         .buttonStyle(.glass)
@@ -62,26 +54,12 @@ struct TranscriptPane: View {
                     lines: lines,
                     activeIndex: active,
                     onSeek: onSeek,
-                    onExplain: { text, line in
-                        selection = text
-                        selectionLine = line
-                        explain(lines: lines)
-                    },
-                    onSelect: { text, line in
-                        selection = text
-                        selectionLine = line
-                    }
+                    onSelect: { selection = $0 },
+                    onKey: { key in handleKey(key, lines: lines) },
+                    onScroll: { request = nil }
                 )
-            }
-            if explanation != .none {
-                Divider()
-                ExplanationCard(
-                    explanation: explanation,
-                    flashcardMade: flashcardPhrase == phraseOf(explanation),
-                    onSave: saveWord,
-                    onMakeFlashcard: { makeFlashcard(lines: lines) },
-                    onClose: { explanation = .none }
-                )
+                .overlay(alignment: .topLeading) { explainBubble(lines: lines) }
+                .overlay(alignment: .topLeading) { popoverAnchor }
             }
         }
         .frame(maxHeight: .infinity)
@@ -91,126 +69,90 @@ struct TranscriptPane: View {
         }
     }
 
-    private func explain(lines: [TranscriptLine]) {
-        let phrase = selection.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !phrase.isEmpty else { return }
-        requestID += 1
-        let id = requestID
-        explanation = .loading(phrase: phrase)
-        let context = selectionLine.map { TranscriptContext.window(lines, around: $0) } ?? ""
-        let client = GeminiClient(apiKey: model.geminiKey, model: geminiModel)
-        let detected = LanguageDetector.detect(lines.map(\.text).joined(separator: " "))
-        let language = ExplainLanguage.resolve(mode: explainLanguageMode, detected: detected)
-        Task {
-            do {
-                let text = try await client.explain(selection: phrase, context: context, language: language)
-                guard id == requestID else { return }
-                explanation = .result(phrase: phrase, text: text, saved: false)
-            } catch {
-                guard id == requestID else { return }
-                explanation = .failed(phrase: phrase, message: error.localizedDescription)
+    /// The selected words, if there are any.
+    private var selectedPhrase: String? {
+        let phrase = selection?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return phrase.isEmpty ? nil : phrase
+    }
+
+    /// Return explains, Escape closes, and F and S act on an open explanation.
+    private func handleKey(_ key: ExplainKey, lines: [TranscriptLine]) -> Bool {
+        guard let action = ExplainShortcut.action(for: key, hasSelection: selectedPhrase != nil, popoverOpen: request != nil) else {
+            return false
+        }
+        switch action {
+        case .explain: explain(lines: lines)
+        case .close: request = nil
+        case .makeFlashcard, .saveVocabulary: command = action
+        }
+        return true
+    }
+
+    /// A small button just above the selection. Hidden while dragging, and while the explanation is open.
+    @ViewBuilder
+    private func explainBubble(lines: [TranscriptLine]) -> some View {
+        if let rect = selection?.rect, selectedPhrase != nil, request == nil {
+            // Above the selection, or below it when the selection is at the top of the view.
+            let y = rect.minY >= 34 ? rect.minY - 30 : rect.maxY + 6
+            Button {
+                explain(lines: lines)
+            } label: {
+                Label("Explain", systemImage: "character.book.closed")
+                    .labelStyle(.titleAndIcon)
             }
+            .buttonStyle(.glassProminent)
+            .controlSize(.small)
+            .fixedSize()
+            .offset(x: rect.minX, y: y)
+            .help("Explain the selected words (Return)")
         }
     }
 
-    private func makeFlashcard(lines: [TranscriptLine]) {
-        guard case .result(let phrase, let text, _) = explanation else { return }
-        let language = LanguageDetector.detect(lines.map(\.text).joined(separator: " "))
+    /// A 1x1 view at the bottom of the selection, which the explanation popover points at.
+    private var popoverAnchor: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .allowsHitTesting(false)
+            .offset(x: anchor.midX, y: anchor.maxY)
+            .popover(item: $request, arrowEdge: .top) { request in
+                SelectionExplainer(
+                    phrase: request.phrase,
+                    contextText: request.contextText,
+                    language: request.language,
+                    command: $command,
+                    onSaveFlashcard: { front, back in
+                        makeFlashcard(front: front, back: back, language: request.language)
+                    },
+                    onSaveVocabulary: { front, back in
+                        model.vocabulary.add(phrase: front, explanation: back, videoID: video.id, videoTitle: video.title)
+                    },
+                    onClose: { self.request = nil }
+                )
+            }
+    }
+
+    private func explain(lines: [TranscriptLine]) {
+        guard let phrase = selectedPhrase, let selection else { return }
+        requestCount += 1
+        anchor = selection.rect ?? anchor
+        let context = selection.line.map { TranscriptContext.window(lines, around: $0) } ?? ""
+        request = ExplainRequest(
+            id: requestCount,
+            phrase: phrase,
+            contextText: context,
+            language: LanguageDetector.detect(lines.map(\.text).joined(separator: " "))
+        )
+    }
+
+    private func makeFlashcard(front: String, back: String, language: String?) {
         let topic = model.interests.bestMatch(title: video.title, channel: video.channel)?.label ?? "video"
         model.flashcards.add(Flashcard(
-            front: phrase,
-            back: text,
+            front: front,
+            back: back,
             language: language ?? "unknown",
             contentType: topic,
             source: video.title
         ))
-        flashcardPhrase = phrase
-    }
-
-    private func phraseOf(_ explanation: Explanation) -> String? {
-        switch explanation {
-        case .none: nil
-        case .loading(let p), .result(let p, _, _), .failed(let p, _): p
-        }
-    }
-
-    private func saveWord() {
-        guard case .result(let phrase, let text, _) = explanation else { return }
-        model.vocabulary.add(phrase: phrase, explanation: text, videoID: video.id, videoTitle: video.title)
-        explanation = .result(phrase: phrase, text: text, saved: true)
-    }
-}
-
-/// The explanation under the transcript, with a button to keep the word in your vocabulary.
-private struct ExplanationCard: View {
-    let explanation: Explanation
-    let flashcardMade: Bool
-    let onSave: () -> Void
-    let onMakeFlashcard: () -> Void
-    let onClose: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(phrase)
-                    .font(.system(.headline, design: .serif))
-                    .lineLimit(2)
-                Spacer()
-                Button(action: onClose) { Image(systemName: "xmark") }
-                    .buttonStyle(.plain)
-                    .help("Close")
-            }
-            switch explanation {
-            case .none:
-                EmptyView()
-            case .loading:
-                ProgressView("Asking Gemini…")
-                    .controlSize(.small)
-            case .result(_, let text, let saved):
-                ScrollView {
-                    Text(text)
-                        .font(.callout)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 180)
-                HStack {
-                    Spacer()
-                    if flashcardMade {
-                        Label("Flashcard added", systemImage: "rectangle.stack.badge.plus")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Button("Make Flashcard", action: onMakeFlashcard)
-                            .buttonStyle(.glass)
-                            .controlSize(.small)
-                    }
-                    if saved {
-                        Label("Saved to vocabulary", systemImage: "checkmark")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Button("Save to vocabulary", action: onSave)
-                            .buttonStyle(.glass)
-                            .controlSize(.small)
-                    }
-                }
-            case .failed(_, let message):
-                Text(message)
-                    .font(.callout)
-                    .foregroundStyle(.red)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background)
-    }
-
-    private var phrase: String {
-        switch explanation {
-        case .none: ""
-        case .loading(let p), .result(let p, _, _), .failed(let p, _): p
-        }
     }
 }
 

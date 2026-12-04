@@ -15,6 +15,9 @@ struct Flashcard: Identifiable, Codable, Hashable {
 /// Writes cards in the format Anki's text importer reads: tab-separated, with HTML enabled and the
 /// tags in the third column.
 enum AnkiExport {
+    /// The deck exports go to unless the user picks another.
+    static let defaultDeck = "Shelves"
+
     /// One row per card. With `reversed`, cards that have a translation also get a row that asks for it
     /// on the front and the phrase on the back.
     static func text(for cards: [Flashcard], deck: String? = nil, reversed: Bool = false) -> String {
@@ -101,4 +104,11 @@ final class FlashcardStore {
         try? store.save(cards)
         try? AnkiExport.text(for: cards).write(to: fileURL, atomically: true, encoding: .utf8)
     }
+}
+
+/// Choices made in the export sheet before the Anki file is written.
+struct FlashcardExportOptions: Equatable {
+    var deck = AnkiExport.defaultDeck
+    /// Also write a card that asks for the translation on the front.
+    var reverse = false
 }
