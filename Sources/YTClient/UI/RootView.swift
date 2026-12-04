@@ -61,6 +61,7 @@ struct RootView: View {
         case .review: ReviewView()
         case .history: HistoryView()
         case .channel(let channel): ChannelView(channel: channel)
+        case .vocabulary: VocabularyView()
         }
     }
 }
@@ -94,6 +95,8 @@ struct Sidebar: View {
                     .tag(Route.review)
                 Label("History", systemImage: "clock.arrow.circlepath")
                     .tag(Route.history)
+                Label("Vocabulary", systemImage: "character.book.closed")
+                    .tag(Route.vocabulary)
             }
         }
         .listStyle(.sidebar)

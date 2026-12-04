@@ -33,6 +33,7 @@ enum Route: Hashable {
     case review
     case history
     case channel(ChannelRef)
+    case vocabulary
 }
 
 /// App-wide state. Owns the stores and the search model, and keeps them in step.
@@ -45,6 +46,7 @@ final class AppModel {
     let viewing: ViewingLog
     let annotations: AnnotationStore
     let playback: PlaybackStore
+    let vocabulary: VocabularyStore
     let quota: QuotaMeter
     let goals: GoalStore
     let search: SearchModel
@@ -97,11 +99,19 @@ final class AppModel {
         didSet { UserDefaults.standard.set(apiKey, forKey: Self.apiKeyDefault) }
     }
 
+    static let geminiKeyDefault = "geminiApiKey"
+    /// The Gemini key, used only for explaining highlighted transcript text.
+    var geminiKey: String {
+        didSet { UserDefaults.standard.set(geminiKey, forKey: Self.geminiKeyDefault) }
+    }
+
     init(directory: URL = AppPaths.supportDirectory) {
         library = Library(url: directory.appendingPathComponent("library.json"))
         viewing = ViewingLog(url: directory.appendingPathComponent("viewing.json"))
         annotations = AnnotationStore(url: directory.appendingPathComponent("annotations.json"))
         playback = PlaybackStore(url: directory.appendingPathComponent("playback.json"))
+        vocabulary = VocabularyStore(url: directory.appendingPathComponent("vocabulary.json"))
+        geminiKey = UserDefaults.standard.string(forKey: Self.geminiKeyDefault) ?? ""
         interestStore = JSONStore(url: directory.appendingPathComponent("interests.json"))
         quota = QuotaMeter(url: directory.appendingPathComponent("quota.json"))
         goals = GoalStore(url: directory.appendingPathComponent("goals.json"))

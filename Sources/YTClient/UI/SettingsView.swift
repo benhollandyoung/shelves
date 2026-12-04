@@ -5,6 +5,8 @@ struct SettingsView: View {
     /// Local to this window, so the editor doesn't also open in the main window.
     @State private var editing: InterestEditTarget?
     @AppStorage("showGoals") private var showGoals = false
+    @AppStorage("geminiModel") private var geminiModel = GeminiClient.defaultModel
+    @AppStorage("explainLanguage") private var explainLanguage = "English"
 
     var body: some View {
         @Bindable var model = model
@@ -16,6 +18,17 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             } header: {
                 Text("Search")
+            }
+
+            Section {
+                SecureField("Gemini API key", text: $model.geminiKey)
+                TextField("Model", text: $geminiModel)
+                TextField("Explain in", text: $explainLanguage)
+                Text("Used only when you choose Explain on highlighted transcript text. The highlighted words and the two lines either side are sent to Google's Gemini API. Get a key in Google AI Studio. Free-tier limits apply, and Google's terms govern the data.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Explanations")
             }
 
             Section {

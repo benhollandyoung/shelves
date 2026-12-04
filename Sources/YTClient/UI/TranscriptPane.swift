@@ -1,7 +1,15 @@
 import SwiftUI
 
-/// Left-hand transcript. Lines with a timestamp seek the player when clicked.
-/// The line being spoken is highlighted and scrolled into view as playback moves on.
+/// What the explanation card is showing.
+private enum Explanation: Equatable {
+    case none
+    case loading(phrase: String)
+    case result(phrase: String, text: String, saved: Bool)
+    case failed(phrase: String, message: String)
+}
+
+/// Left-hand transcript. Drag to select words and ask for an explanation. Timestamps seek the player.
+/// The line being spoken is highlighted and followed as playback moves on.
 struct TranscriptPane: View {
     let video: Video
     /// Playback time from the player window, in seconds.
@@ -9,9 +17,14 @@ struct TranscriptPane: View {
     let onSeek: (Int) -> Void
 
     @Environment(AppModel.self) private var model
+    @AppStorage("geminiModel") private var geminiModel = GeminiClient.defaultModel
+    @AppStorage("explainLanguage") private var explainLanguage = "English"
     @State private var showingEditor = false
-    /// When the user last scrolled by hand. Auto-follow waits a few seconds after that, so reading is not interrupted.
-    @State private var lastUserScroll = Date.distantPast
+    @State private var selection = ""
+    @State private var selectionLine: Int?
+    @State private var explanation: Explanation = .none
+    /// Bumped for each request, so a slow answer can't replace a newer one.
+    @State private var requestID = 0
 
     var body: some View {
         let lines = model.annotations.transcript(for: video.id)
@@ -21,6 +34,11 @@ struct TranscriptPane: View {
                 Text("Transcript").font(Theme.titleFont(18))
                 Spacer()
                 if !lines.isEmpty {
+                    Button("Explain") { explain(lines: lines) }
+                        .buttonStyle(.glass)
+                        .controlSize(.small)
+                        .disabled(selection.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .help("Explain the selected words. Drag across words in the transcript to select them.")
                     Button("Edit") { showingEditor = true }
                         .buttonStyle(.glass)
                         .controlSize(.small)
@@ -38,32 +56,28 @@ struct TranscriptPane: View {
                         .buttonStyle(.glassProminent)
                 }
             } else {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 12) {
-                            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                                TranscriptRow(line: line, isActive: index == active, onSeek: onSeek)
-                                    .id(index)
-                            }
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                TranscriptTextView(
+                    lines: lines,
+                    activeIndex: active,
+                    onSeek: onSeek,
+                    onExplain: { text, line in
+                        selection = text
+                        selectionLine = line
+                        explain(lines: lines)
+                    },
+                    onSelect: { text, line in
+                        selection = text
+                        selectionLine = line
                     }
-                    .scrollIndicators(.hidden)
-                    .onScrollPhaseChange { _, newPhase in
-                        if newPhase == .interacting || newPhase == .decelerating {
-                            lastUserScroll = Date()
-                        }
-                    }
-                    .onChange(of: active) { _, newActive in
-                        // Scroll only when the active line changes, and not while the reader is scrolling by hand.
-                        guard let newActive, Date().timeIntervalSince(lastUserScroll) > 4 else { return }
-                        withAnimation { proxy.scrollTo(newActive, anchor: .center) }
-                    }
-                    .onAppear {
-                        if let active { proxy.scrollTo(active, anchor: .center) }
-                    }
-                }
+                )
+            }
+            if explanation != .none {
+                Divider()
+                ExplanationCard(
+                    explanation: explanation,
+                    onSave: saveWord,
+                    onClose: { explanation = .none }
+                )
             }
         }
         .frame(maxHeight: .infinity)
@@ -72,32 +86,93 @@ struct TranscriptPane: View {
             TranscriptEditorSheet(video: video)
         }
     }
+
+    private func explain(lines: [TranscriptLine]) {
+        let phrase = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !phrase.isEmpty else { return }
+        requestID += 1
+        let id = requestID
+        explanation = .loading(phrase: phrase)
+        let context = selectionLine.map { TranscriptContext.window(lines, around: $0) } ?? ""
+        let client = GeminiClient(apiKey: model.geminiKey, model: geminiModel)
+        let language = explainLanguage
+        Task {
+            do {
+                let text = try await client.explain(selection: phrase, context: context, language: language)
+                guard id == requestID else { return }
+                explanation = .result(phrase: phrase, text: text, saved: false)
+            } catch {
+                guard id == requestID else { return }
+                explanation = .failed(phrase: phrase, message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func saveWord() {
+        guard case .result(let phrase, let text, _) = explanation else { return }
+        model.vocabulary.add(phrase: phrase, explanation: text, videoID: video.id, videoTitle: video.title)
+        explanation = .result(phrase: phrase, text: text, saved: true)
+    }
 }
 
-private struct TranscriptRow: View {
-    let line: TranscriptLine
-    let isActive: Bool
-    let onSeek: (Int) -> Void
+/// The explanation under the transcript, with a button to keep the word in your vocabulary.
+private struct ExplanationCard: View {
+    let explanation: Explanation
+    let onSave: () -> Void
+    let onClose: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            if let start = line.start {
-                Button {
-                    onSeek(start)
-                } label: {
-                    Text(formatDuration(start))
-                        .font(.caption.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                }
-                .buttonStyle(.plain)
-                .help("Jump to this line")
-                .frame(width: 58, alignment: .leading)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(phrase)
+                    .font(.system(.headline, design: .serif))
+                    .lineLimit(2)
+                Spacer()
+                Button(action: onClose) { Image(systemName: "xmark") }
+                    .buttonStyle(.plain)
+                    .help("Close")
             }
-            Text(line.text)
-                .font(.callout.weight(isActive ? .bold : .regular))
-                .foregroundStyle(isActive ? Theme.accent : .primary)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            switch explanation {
+            case .none:
+                EmptyView()
+            case .loading:
+                ProgressView("Asking Gemini…")
+                    .controlSize(.small)
+            case .result(_, let text, let saved):
+                ScrollView {
+                    Text(text)
+                        .font(.callout)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 180)
+                HStack {
+                    Spacer()
+                    if saved {
+                        Label("Saved to vocabulary", systemImage: "checkmark")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Button("Save to vocabulary", action: onSave)
+                            .buttonStyle(.glass)
+                            .controlSize(.small)
+                    }
+                }
+            case .failed(_, let message):
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background)
+    }
+
+    private var phrase: String {
+        switch explanation {
+        case .none: ""
+        case .loading(let p), .result(let p, _, _), .failed(let p, _): p
         }
     }
 }
