@@ -1,17 +1,21 @@
 import SwiftUI
 
-import SwiftUI
-
 /// Left-hand transcript. Lines with a timestamp seek the player when clicked.
+/// The line being spoken is highlighted and scrolled into view as playback moves on.
 struct TranscriptPane: View {
     let video: Video
+    /// Playback time from the player window, in seconds.
+    let currentTime: Double
     let onSeek: (Int) -> Void
 
     @Environment(AppModel.self) private var model
     @State private var showingEditor = false
+    /// When the user last scrolled by hand. Auto-follow waits a few seconds after that, so reading is not interrupted.
+    @State private var lastUserScroll = Date.distantPast
 
     var body: some View {
         let lines = model.annotations.transcript(for: video.id)
+        let active = activeLineIndex(in: lines, at: currentTime)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Transcript").font(Theme.titleFont(18))
@@ -34,16 +38,32 @@ struct TranscriptPane: View {
                         .buttonStyle(.glassProminent)
                 }
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
-                        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                            TranscriptRow(line: line, onSeek: onSeek)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 12) {
+                            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                                TranscriptRow(line: line, isActive: index == active, onSeek: onSeek)
+                                    .id(index)
+                            }
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .scrollIndicators(.hidden)
+                    .onScrollPhaseChange { _, newPhase in
+                        if newPhase == .interacting || newPhase == .decelerating {
+                            lastUserScroll = Date()
                         }
                     }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onChange(of: active) { _, newActive in
+                        // Scroll only when the active line changes, and not while the reader is scrolling by hand.
+                        guard let newActive, Date().timeIntervalSince(lastUserScroll) > 4 else { return }
+                        withAnimation { proxy.scrollTo(newActive, anchor: .center) }
+                    }
+                    .onAppear {
+                        if let active { proxy.scrollTo(active, anchor: .center) }
+                    }
                 }
-                .scrollIndicators(.hidden)
             }
         }
         .frame(maxHeight: .infinity)
@@ -56,6 +76,7 @@ struct TranscriptPane: View {
 
 private struct TranscriptRow: View {
     let line: TranscriptLine
+    let isActive: Bool
     let onSeek: (Int) -> Void
 
     var body: some View {
@@ -73,7 +94,8 @@ private struct TranscriptRow: View {
                 .frame(width: 58, alignment: .leading)
             }
             Text(line.text)
-                .font(.callout)
+                .font(.callout.weight(isActive ? .bold : .regular))
+                .foregroundStyle(isActive ? Theme.accent : .primary)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
