@@ -4,6 +4,7 @@ import SwiftUI
 /// - Web links open in the browser.
 /// - `[[wikilinks]]` and `#tags` search YouTube for their text, in the main window.
 enum NoteLinks {
+    @MainActor
     static func handler(model: AppModel, openMain: @escaping () -> Void) -> OpenURLAction {
         OpenURLAction { url in
             guard let term = searchTerm(for: url) else { return .systemAction }

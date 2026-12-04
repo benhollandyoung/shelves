@@ -5,6 +5,7 @@ import SwiftUI
 struct DeskView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @FocusState private var searchFocused: Bool
     @AppStorage("showGoals") private var showGoals = false
 
     var body: some View {
@@ -34,6 +35,9 @@ struct DeskView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
+        .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { _ in
+            searchFocused = true
+        }
     }
 
     private var header: some View {
@@ -54,6 +58,7 @@ struct DeskView: View {
             TextField("A lecture, a language, a book…", text: Bindable(model.search).query)
                 .textFieldStyle(.plain)
                 .font(.title3)
+                .focused($searchFocused)
                 .onSubmit { run(model.search.query) }
         }
         .padding(.horizontal, 20)
