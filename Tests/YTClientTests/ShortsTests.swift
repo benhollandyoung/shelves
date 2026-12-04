@@ -25,3 +25,23 @@ final class ShortsTests: XCTestCase {
         XCTAssertEqual(shorts.map(\.id), ["short1", "short2"])
     }
 }
+
+final class HideShortsTests: XCTestCase {
+    private func video(_ id: String, seconds: Int) -> Video {
+        Video(id: id, title: id, channel: "c", publishedAt: nil, durationSeconds: seconds, viewCount: nil, categoryID: nil)
+    }
+
+    func testShowingShortsKeepsThemInTheirOwnGroup() {
+        let all = [video("long", seconds: 600), video("short", seconds: 30)]
+        let (videos, shorts) = ShortsSplit.visible(all, hideShorts: false)
+        XCTAssertEqual(videos.map(\.id), ["long"])
+        XCTAssertEqual(shorts.map(\.id), ["short"])
+    }
+
+    func testHidingShortsDropsThemEntirely() {
+        let all = [video("long", seconds: 600), video("short", seconds: 30)]
+        let (videos, shorts) = ShortsSplit.visible(all, hideShorts: true)
+        XCTAssertEqual(videos.map(\.id), ["long"])
+        XCTAssertTrue(shorts.isEmpty)
+    }
+}

@@ -57,7 +57,7 @@ struct ResultsView: View {
             )
         } else {
             ScrollView {
-                let split = ShortsSplit.partition(search.results)
+                let split = ShortsSplit.visible(search.results, hideShorts: search.filters.hideShorts)
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(split.videos) { video in
                         VideoRow(video: video, interest: search.interest(for: video))
@@ -96,6 +96,8 @@ struct FilterBar: View {
                     ForEach(Recency.allCases) { Text($0.label).tag($0) }
                 }
                 Toggle("Captions", isOn: search.filters.requireCaptions)
+                    .toggleStyle(.button)
+                Toggle("Hide Shorts", isOn: search.filters.hideShorts)
                     .toggleStyle(.button)
             }
             .pickerStyle(.menu)

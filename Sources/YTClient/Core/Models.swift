@@ -25,6 +25,12 @@ enum ShortsSplit {
     static func partition(_ videos: [Video]) -> (videos: [Video], shorts: [Video]) {
         (videos.filter { !$0.isShort }, videos.filter(\.isShort))
     }
+
+    /// The split for display. With `hideShorts`, Shorts are dropped rather than shown below.
+    static func visible(_ videos: [Video], hideShorts: Bool) -> (videos: [Video], shorts: [Video]) {
+        let split = partition(videos)
+        return hideShorts ? (split.videos, []) : split
+    }
 }
 
 /// What the player window plays: one video, or a folder as an auto-advancing queue.
@@ -140,6 +146,8 @@ struct SearchFilters: Equatable {
     var requireCaptions = true
     /// Set when browsing one channel. Not offered in the filter bar.
     var channelID: String? = nil
+    /// Client-side: drops Shorts from the results. Not sent to the API.
+    var hideShorts = false
 
     func accepts(_ video: Video) -> Bool {
         let b = length.bounds

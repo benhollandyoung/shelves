@@ -35,6 +35,8 @@ struct ChannelView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Toggle("Hide Shorts", isOn: Bindable(model.search).filters.hideShorts)
+                .toggleStyle(.button)
             if let url = channelID.flatMap({ URL(string: "https://www.youtube.com/channel/\($0)") }) {
                 Button {
                     NSWorkspace.shared.open(url)
@@ -62,7 +64,7 @@ struct ChannelView: View {
             ContentUnavailableView("No uploads found", systemImage: "play.rectangle.on.rectangle")
         } else {
             ScrollView {
-                let split = ShortsSplit.partition(videos)
+                let split = ShortsSplit.visible(videos, hideShorts: model.search.filters.hideShorts)
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(split.videos) { video in
                         VideoRow(video: video)
