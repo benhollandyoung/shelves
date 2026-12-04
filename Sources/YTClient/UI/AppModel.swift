@@ -47,6 +47,7 @@ final class AppModel {
     let annotations: AnnotationStore
     let playback: PlaybackStore
     let vocabulary: VocabularyStore
+    let flashcards: FlashcardStore
     let quota: QuotaMeter
     let goals: GoalStore
     let search: SearchModel
@@ -120,6 +121,7 @@ final class AppModel {
         annotations = AnnotationStore(url: directory.appendingPathComponent("annotations.json"))
         playback = PlaybackStore(url: directory.appendingPathComponent("playback.json"))
         vocabulary = VocabularyStore(url: directory.appendingPathComponent("vocabulary.json"))
+        flashcards = FlashcardStore(directory: directory)
         geminiKey = UserDefaults.standard.string(forKey: Self.geminiKeyDefault) ?? ""
         interestStore = JSONStore(url: directory.appendingPathComponent("interests.json"))
         quota = QuotaMeter(url: directory.appendingPathComponent("quota.json"))

@@ -25,6 +25,8 @@ struct TranscriptPane: View {
     @State private var explanation: Explanation = .none
     /// Bumped for each request, so a slow answer can't replace a newer one.
     @State private var requestID = 0
+    /// The phrase whose flashcard was last made, so the button can say so.
+    @State private var flashcardPhrase: String?
 
     var body: some View {
         let lines = model.annotations.transcript(for: video.id)
@@ -75,7 +77,9 @@ struct TranscriptPane: View {
                 Divider()
                 ExplanationCard(
                     explanation: explanation,
+                    flashcardMade: flashcardPhrase == phraseOf(explanation),
                     onSave: saveWord,
+                    onMakeFlashcard: { makeFlashcard(lines: lines) },
                     onClose: { explanation = .none }
                 )
             }
@@ -109,6 +113,27 @@ struct TranscriptPane: View {
         }
     }
 
+    private func makeFlashcard(lines: [TranscriptLine]) {
+        guard case .result(let phrase, let text, _) = explanation else { return }
+        let language = LanguageDetector.detect(lines.map(\.text).joined(separator: " "))
+        let topic = model.interests.bestMatch(title: video.title, channel: video.channel)?.label ?? "video"
+        model.flashcards.add(Flashcard(
+            front: phrase,
+            back: text,
+            language: language ?? "unknown",
+            contentType: topic,
+            source: video.title
+        ))
+        flashcardPhrase = phrase
+    }
+
+    private func phraseOf(_ explanation: Explanation) -> String? {
+        switch explanation {
+        case .none: nil
+        case .loading(let p), .result(let p, _, _), .failed(let p, _): p
+        }
+    }
+
     private func saveWord() {
         guard case .result(let phrase, let text, _) = explanation else { return }
         model.vocabulary.add(phrase: phrase, explanation: text, videoID: video.id, videoTitle: video.title)
@@ -119,7 +144,9 @@ struct TranscriptPane: View {
 /// The explanation under the transcript, with a button to keep the word in your vocabulary.
 private struct ExplanationCard: View {
     let explanation: Explanation
+    let flashcardMade: Bool
     let onSave: () -> Void
+    let onMakeFlashcard: () -> Void
     let onClose: () -> Void
 
     var body: some View {
@@ -149,6 +176,15 @@ private struct ExplanationCard: View {
                 .frame(maxHeight: 180)
                 HStack {
                     Spacer()
+                    if flashcardMade {
+                        Label("Flashcard added", systemImage: "rectangle.stack.badge.plus")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Button("Make Flashcard", action: onMakeFlashcard)
+                            .buttonStyle(.glass)
+                            .controlSize(.small)
+                    }
                     if saved {
                         Label("Saved to vocabulary", systemImage: "checkmark")
                             .font(.caption)
