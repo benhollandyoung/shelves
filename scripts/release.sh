@@ -29,16 +29,18 @@ scripts/package.sh --zip
 git tag -a "$TAG" -m "Shelves $VERSION"
 git push origin "$TAG"
 
-gh release create "$TAG" build/Shelves.zip \
-    --title "Shelves $VERSION" \
-    --notes "$(cat <<NOTES
-Shelves $VERSION for macOS 26 or later.
+NOTES_FILE="$(mktemp)"
+trap 'rm -f "$NOTES_FILE"' EXIT
+cat > "$NOTES_FILE" <<'NOTES'
+Shelves VERSION_PLACEHOLDER for macOS 26 or later.
 
-**Install:** unzip \`Shelves.zip\` and drag \`Shelves.app\` to Applications. The app is signed on
+**Install:** unzip `Shelves.zip` and drag `Shelves.app` to Applications. The app is signed on
 the build machine only, so the first time you open it, right-click it and choose **Open**.
 
 You'll need a free YouTube Data API key for search. Add it under **Shelves → Settings**.
 NOTES
-)"
+sed -i '' "s/VERSION_PLACEHOLDER/$VERSION/" "$NOTES_FILE"
+
+gh release create "$TAG" build/Shelves.zip --title "Shelves $VERSION" --notes-file "$NOTES_FILE"
 
 echo "Released $TAG"
