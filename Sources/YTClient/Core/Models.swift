@@ -14,6 +14,17 @@ struct Video: Identifiable, Codable, Hashable {
 
     var thumbnailURL: URL { URL(string: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg")! }
     var searchableText: String { "\(title) \(channel)" }
+
+    /// YouTube's Shorts are vertical videos up to three minutes long. The API doesn't flag them,
+    /// so length is the test. Some short horizontal clips will count too.
+    var isShort: Bool { durationSeconds > 0 && durationSeconds <= 180 }
+}
+
+/// Separates regular videos from Shorts, keeping each group in its original order.
+enum ShortsSplit {
+    static func partition(_ videos: [Video]) -> (videos: [Video], shorts: [Video]) {
+        (videos.filter { !$0.isShort }, videos.filter(\.isShort))
+    }
 }
 
 /// What the player window plays: one video, or a folder as an auto-advancing queue.

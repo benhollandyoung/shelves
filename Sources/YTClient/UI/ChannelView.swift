@@ -62,11 +62,16 @@ struct ChannelView: View {
             ContentUnavailableView("No uploads found", systemImage: "play.rectangle.on.rectangle")
         } else {
             ScrollView {
+                let split = ShortsSplit.partition(videos)
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(videos) { video in
+                    ForEach(split.videos) { video in
                         VideoRow(video: video)
                             .padding(.horizontal, 24)
                         Divider().padding(.leading, 200)
+                    }
+                    if !split.shorts.isEmpty {
+                        ShortsSection(shorts: split.shorts)
+                            .padding(.horizontal, 24)
                     }
                 }
                 .padding(.vertical, 12)

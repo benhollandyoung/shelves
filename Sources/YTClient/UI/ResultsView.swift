@@ -57,11 +57,16 @@ struct ResultsView: View {
             )
         } else {
             ScrollView {
+                let split = ShortsSplit.partition(search.results)
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(search.results) { video in
+                    ForEach(split.videos) { video in
                         VideoRow(video: video, interest: search.interest(for: video))
                             .padding(.horizontal, 24)
                         Divider().padding(.leading, 200)
+                    }
+                    if !split.shorts.isEmpty {
+                        ShortsSection(shorts: split.shorts)
+                            .padding(.horizontal, 24)
                     }
                 }
                 .padding(.vertical, 12)
