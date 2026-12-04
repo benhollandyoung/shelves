@@ -89,4 +89,6 @@ DESIGN.md                Design decisions and tokens.
 
 ## Licence
 
-No licence has been chosen yet.
+MIT. See [LICENSE](LICENSE).
+
+The licence covers this code only. YouTube's content and its API terms still apply to anyone who runs the app.
