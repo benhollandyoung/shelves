@@ -14,12 +14,39 @@ enum GeminiError: LocalizedError {
     }
 }
 
+/// Which language explanations are written in.
+enum ExplainLanguageMode: String, CaseIterable, Identifiable {
+    case english
+    case target
+
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .english: "English"
+        case .target: "The language I'm learning"
+        }
+    }
+}
+
+enum ExplainLanguage {
+    /// English, or the language being learned. Falls back to English when no target language is set.
+    static func resolve(mode: ExplainLanguageMode, target: String) -> String {
+        guard mode == .target else { return "English" }
+        let trimmed = target.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? "English" : trimmed
+    }
+}
+
 /// The prompt sent with a highlighted phrase.
 enum GeminiPrompt {
     static func build(selection: String, context: String, language: String) -> String {
         """
-        You are helping someone learn a language from a video transcript.
-        Explain the highlighted text in \(language). Cover what it means in this sentence, any useful grammar or register notes, and a short translation. Keep it under 120 words and use plain text, no headings.
+        You are a patient tutor helping someone learn a language from a video transcript.
+        Explain the highlighted text for a learner. Write the explanation in \(language).
+        Use three short sections with these headings: Meaning, Grammar, Translation.
+        Under Grammar, name any tense, mood, case, gender, word order or idiom that matters for this phrase.
+        Keep it under 150 words. Plain text, no Markdown.
 
         Highlighted text: "\(selection)"
 
