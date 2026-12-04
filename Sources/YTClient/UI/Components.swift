@@ -78,6 +78,19 @@ struct VideoRow: View {
             Button("Play", action: play)
             Divider()
             SaveMenuItems(video: video)
+            Divider()
+            Menu("Add channel to interest") {
+                ForEach(model.interests.interests) { interest in
+                    Button {
+                        model.interests.addChannel(video.channel, to: interest.id)
+                    } label: {
+                        Label(interest.label, systemImage: interest.channels.contains { InterestProfile.sameChannel($0, video.channel) } ? "checkmark" : "person.crop.rectangle")
+                    }
+                    .disabled(interest.channels.contains { InterestProfile.sameChannel($0, video.channel) })
+                }
+                Divider()
+                Button("New interest…") { model.interestEditor = .new }
+            }
             if let onRemove {
                 Divider()
                 Button("Remove from shelf", role: .destructive, action: onRemove)

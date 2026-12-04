@@ -25,6 +25,10 @@ struct RootView: View {
                 .help("Back (⌘[)")
             }
         }
+        .sheet(item: Bindable(model).interestEditor) { target in
+            InterestEditorSheet(target: target)
+                .environment(model)
+        }
         .sheet(item: Bindable(model).shelfEditor) { target in
             ShelfEditorSheet(target: target)
                 .environment(model)

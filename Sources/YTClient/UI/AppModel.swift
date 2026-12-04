@@ -14,6 +14,19 @@ enum ShelfEditTarget: Identifiable, Hashable {
     }
 }
 
+/// What the interest editor sheet is doing.
+enum InterestEditTarget: Identifiable, Hashable {
+    case new
+    case edit(String)
+
+    var id: String {
+        switch self {
+        case .new: "new"
+        case .edit(let id): "edit-\(id)"
+        }
+    }
+}
+
 enum Route: Hashable {
     case desk
     case folder(Folder.ID)
@@ -66,6 +79,8 @@ final class AppModel {
     var shelfEditor: ShelfEditTarget?
     /// Set to ask for confirmation before deleting a shelf tree.
     var confirmDeleteShelf: Folder.ID?
+    /// Set to present the interest editor from Settings or from a video's menu.
+    var interestEditor: InterestEditTarget?
 
     var interests: InterestProfile {
         didSet {

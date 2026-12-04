@@ -20,7 +20,8 @@ struct ReviewView: View {
                 header(review)
                 stats(review)
                 chart(review)
-                if !review.folderTotals.isEmpty { folders(review) }
+                if !review.folderTotals.isEmpty { breakdown("By shelf", totals: review.folderTotals, total: review.totalSeconds) }
+                if !review.interestTotals.isEmpty { breakdown("By interest", totals: review.interestTotals, total: review.totalSeconds) }
                 suggestions(review)
                 reflectionBox
             }
@@ -90,26 +91,34 @@ struct ReviewView: View {
         .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
-    private func folders(_ review: WeeklyReview) -> some View {
-        let maxSeconds = max(1, review.folderTotals.map(\.seconds).max() ?? 1)
+    /// Bars for one breakdown. Used for shelves and for interests, so both read the same way.
+    private func breakdown(_ title: String, totals: [FolderTotal], total: Int) -> some View {
+        let maxSeconds = max(1, totals.map(\.seconds).max() ?? 1)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Where the time went").font(.headline)
-            ForEach(review.folderTotals) { total in
+            Text(title).font(.headline)
+            ForEach(totals) { item in
                 HStack(spacing: 12) {
-                    Text(total.name).frame(width: 220, alignment: .leading).lineLimit(1)
+                    Text(item.name).frame(width: 220, alignment: .leading).lineLimit(1)
                     GeometryReader { proxy in
                         Capsule()
-                            .fill(Theme.accent.opacity(0.7))
-                            .frame(width: proxy.size.width * CGFloat(total.seconds) / CGFloat(maxSeconds))
+                            .fill(item.name == "Unmatched" ? Color.secondary.opacity(0.4) : Theme.accent.opacity(0.7))
+                            .frame(width: proxy.size.width * CGFloat(item.seconds) / CGFloat(maxSeconds))
                     }
                     .frame(height: 8)
-                    Text(formatMinutes(total.seconds))
+                    Text(formatMinutes(item.seconds))
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .frame(width: 56, alignment: .trailing)
+                    Text(total == 0 ? "" : "\(Int(Double(item.seconds) / Double(total) * 100))%")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 36, alignment: .trailing)
                 }
             }
         }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func suggestions(_ review: WeeklyReview) -> some View {

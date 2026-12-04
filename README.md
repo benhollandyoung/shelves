@@ -18,7 +18,9 @@ your shelves, and a summary of the week. Nothing scrolls endlessly.
   clickable and jump the player.
 - **Notes** in Markdown, rendered as you go, with headings, task lists, callouts, tables,
   `[[wikilinks]]`, `#tags` and `==highlights==`.
-- **Weekly review**: watch time, how much of it matched your interests, a daily chart, and a
+- **Interests**: your own topics, each with keywords, channels and a priority. Add and edit them
+  in Settings, or add a channel to an interest from any video's menu.
+- **Weekly review**: watch time broken down by shelf and by interest, a daily chart, and a
   reflection box for each week.
 
 ## Requirements

@@ -18,6 +18,8 @@ struct WeeklyReview: Equatable {
     let days: [DayTotal]
     let totalSeconds: Int
     let folderTotals: [FolderTotal]
+    /// Watch time by interest, largest first. Videos that match no interest are grouped as "Unmatched".
+    let interestTotals: [FolderTotal]
     /// Share of watch time spent on videos that match an enabled interest, 0...1.
     let interestCoverage: Double
     let suggestions: [String]
@@ -62,8 +64,17 @@ struct WeeklyReview: Equatable {
             .map { FolderTotal(id: $0.key, name: $0.key, seconds: $0.value) }
             .sorted { $0.seconds > $1.seconds }
 
+        var byInterest: [String: Int] = [:]
+        for s in week {
+            let name = interests.bestMatch(title: s.title, channel: s.channel)?.label ?? "Unmatched"
+            byInterest[name, default: 0] += s.seconds
+        }
+        let interestTotals = byInterest
+            .map { FolderTotal(id: $0.key, name: $0.key, seconds: $0.value) }
+            .sorted { $0.seconds > $1.seconds }
+
         let matched = week
-            .filter { interests.bestMatch("\($0.title) \($0.channel)") != nil }
+            .filter { interests.bestMatch(title: $0.title, channel: $0.channel) != nil }
             .reduce(0) { $0 + $1.seconds }
         let coverage = total == 0 ? 0 : Double(matched) / Double(total)
 
@@ -72,6 +83,7 @@ struct WeeklyReview: Equatable {
             days: days,
             totalSeconds: total,
             folderTotals: folderTotals,
+            interestTotals: interestTotals,
             interestCoverage: coverage,
             suggestions: makeSuggestions(total: total, coverage: coverage)
         )
