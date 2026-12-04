@@ -45,6 +45,8 @@ final class AppModel {
     let viewing: ViewingLog
     let annotations: AnnotationStore
     let playback: PlaybackStore
+    let quota: QuotaMeter
+    let goals: GoalStore
     let search: SearchModel
     private let interestStore: JSONStore<InterestProfile>
 
@@ -101,12 +103,15 @@ final class AppModel {
         annotations = AnnotationStore(url: directory.appendingPathComponent("annotations.json"))
         playback = PlaybackStore(url: directory.appendingPathComponent("playback.json"))
         interestStore = JSONStore(url: directory.appendingPathComponent("interests.json"))
+        quota = QuotaMeter(url: directory.appendingPathComponent("quota.json"))
+        goals = GoalStore(url: directory.appendingPathComponent("goals.json"))
 
         let loaded = (try? interestStore.load()) ?? InterestProfile.seed
         interests = loaded
         apiKey = UserDefaults.standard.string(forKey: Self.apiKeyDefault) ?? ""
+        let meter = quota
         search = SearchModel(interests: loaded, makeSearcher: {
-            YouTubeAPI(apiKey: UserDefaults.standard.string(forKey: AppModel.apiKeyDefault) ?? "")
+            YouTubeAPI(apiKey: UserDefaults.standard.string(forKey: AppModel.apiKeyDefault) ?? "", quota: meter)
         })
     }
 

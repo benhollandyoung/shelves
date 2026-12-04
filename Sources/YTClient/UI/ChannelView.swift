@@ -92,7 +92,7 @@ struct ChannelView: View {
             if let known = channel.id {
                 id = known
             } else {
-                guard let found = try await YouTubeAPI(apiKey: model.apiKey).findChannelID(named: channel.name) else {
+                guard let found = try await YouTubeAPI(apiKey: model.apiKey, quota: model.quota).findChannelID(named: channel.name) else {
                     videos = []
                     errorMessage = "No channel called “\(channel.name)” was found."
                     return
@@ -102,7 +102,7 @@ struct ChannelView: View {
             channelID = id
             var filters = SearchFilters(category: .any, order: .date, recency: .any, length: .any, requireCaptions: false)
             filters.channelID = id
-            videos = try await YouTubeAPI(apiKey: model.apiKey).search("", filters: filters)
+            videos = try await YouTubeAPI(apiKey: model.apiKey, quota: model.quota).search("", filters: filters)
         } catch {
             videos = []
             errorMessage = error.localizedDescription

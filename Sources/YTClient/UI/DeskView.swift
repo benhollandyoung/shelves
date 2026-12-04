@@ -5,6 +5,7 @@ import SwiftUI
 struct DeskView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @AppStorage("showGoals") private var showGoals = false
 
     var body: some View {
         Group {
@@ -25,6 +26,7 @@ struct DeskView: View {
                 if let last = model.lastSession { resumeCard(last) }
                 shelves
                 weekAtAGlance
+                goalsCard
             }
             .padding(.horizontal, 44)
             .padding(.vertical, 36)
@@ -190,6 +192,40 @@ struct DeskView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    /// Only shown when the Settings toggle is on and at least one goal is set.
+    @ViewBuilder
+    private var goalsCard: some View {
+        if showGoals {
+            let rows = GoalMath.progress(goals: model.goals.goals, review: model.review(containing: Date()), interests: model.interests)
+            if !rows.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Goals this week")
+                        .font(.caption.weight(.semibold))
+                        .textCase(.uppercase)
+                        .foregroundStyle(.secondary)
+                    ForEach(rows) { row in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(row.label)
+                                Spacer()
+                                Text("\(GoalMath.formatMinutes(row.watchedMinutes)) of \(GoalMath.formatMinutes(row.goalMinutes))")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            ProgressView(value: row.fraction)
+                                .tint(Theme.accent)
+                        }
+                    }
+                }
+                .padding(18)
+                .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.separator.opacity(0.5))
+                }
+            }
+        }
     }
 
     private func run(_ text: String) {

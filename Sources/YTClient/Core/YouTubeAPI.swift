@@ -16,6 +16,8 @@ enum YTError: LocalizedError {
 /// Playback is NOT done here: the player uses YouTube's embed, which is the sanctioned route.
 struct YouTubeAPI {
     let apiKey: String
+    /// When set, every request is counted against the daily quota, whether or not it succeeds.
+    var quota: QuotaMeter? = nil
     private let base = URL(string: "https://www.googleapis.com/youtube/v3/")!
 
     func search(_ query: String, filters: SearchFilters) async throws -> [Video] {
@@ -70,6 +72,8 @@ struct YouTubeAPI {
         var comps = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         comps.queryItems = query + [.init(name: "key", value: apiKey)]
 
+        // Count the attempt up front: Google charges for requests that reach the API.
+        quota?.record(units: QuotaCost.units(forPath: path))
         let (data, response) = try await URLSession.shared.data(from: comps.url!)
         guard let http = response as? HTTPURLResponse else {
             throw YTError.api(status: -1, message: "no HTTP response")
