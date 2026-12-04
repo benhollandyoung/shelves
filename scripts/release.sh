@@ -34,10 +34,19 @@ trap 'rm -f "$NOTES_FILE"' EXIT
 cat > "$NOTES_FILE" <<'NOTES'
 Shelves VERSION_PLACEHOLDER for macOS 26 or later.
 
-**Install:** unzip `Shelves.zip` and drag `Shelves.app` to Applications. The app is signed on
-the build machine only, so the first time you open it, right-click it and choose **Open**.
+**Install**
 
-You'll need a free YouTube Data API key for search. Add it under **Shelves → Settings**.
+1. Unzip `Shelves.zip` and drag `Shelves.app` to Applications.
+2. Double-click it. macOS will block it, because the app isn't notarised by Apple.
+3. Open **System Settings → Privacy & Security**, scroll down to the message about Shelves, and click **Open Anyway**. Confirm when asked.
+
+After that first approval, Shelves opens normally.
+
+If you'd rather use Terminal, run this once instead of step 3:
+
+    xattr -dr com.apple.quarantine "/Applications/Shelves.app"
+
+**Search needs a free YouTube Data API key.** Add it under **Shelves → Settings**.
 NOTES
 sed -i '' "s/VERSION_PLACEHOLDER/$VERSION/" "$NOTES_FILE"
 
