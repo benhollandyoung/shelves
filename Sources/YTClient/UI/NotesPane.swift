@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 
 /// Right-hand notes. Blocks render as formatted text. Click one to edit its Markdown in place.
 /// Click elsewhere or press Esc to render it again. Click the space below to add a block.
@@ -21,6 +23,12 @@ struct NotesPane: View {
                 Text(editing == nil ? "Double-click to edit" : "Esc to finish")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Button { exportNote() } label: {
+                    Label("Export", systemImage: "square.and.arrow.up")
+                }
+                .controlSize(.small)
+                .help("Save this note as a Markdown file for Obsidian")
+                .disabled(model.annotations.note(for: video.id).isEmpty && editing == nil)
             }
             .padding(12)
             Divider()
@@ -113,5 +121,29 @@ struct NotesPane: View {
 
     private func save() {
         model.annotations.setNote(doc.text(), for: video.id)
+    }
+
+    /// Saves any block being edited, then asks where to write the note as Markdown.
+    private func exportNote() {
+        if editing != nil { switchTo(nil) }
+        let text = model.annotations.note(for: video.id)
+        let document = NoteExport.markdown(
+            videoID: video.id,
+            source: NoteSource(title: video.title, channel: video.channel),
+            note: text,
+            exportedOn: Date(),
+            calendar: .current
+        )
+
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
+        panel.nameFieldStringValue = NoteExport.safeFileName(video.title, fallback: video.id) + ".md"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try document.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            NoteExportActions.report(title: "The note could not be saved", message: error.localizedDescription)
+        }
     }
 }
