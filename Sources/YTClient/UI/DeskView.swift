@@ -6,6 +6,7 @@ struct DeskView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @FocusState private var searchFocused: Bool
+    @AppStorage("browseLanguage") private var browseLanguage = NativeLanguage.french.rawValue
     @AppStorage("showGoals") private var showGoals = false
 
     var body: some View {
@@ -24,6 +25,7 @@ struct DeskView: View {
                 header
                 searchPrompt
                 starters
+                browseSection
                 if let last = model.lastSession { resumeCard(last) }
                 shelves
                 weekAtAGlance
@@ -84,6 +86,44 @@ struct DeskView: View {
                 }
             }
         }
+    }
+
+    /// Native content in one language, by kind: documentaries, vlogs, news and so on.
+    private var browseSection: some View {
+        let language = NativeLanguage(rawValue: browseLanguage) ?? .french
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Native content")
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Picker("Language", selection: $browseLanguage) {
+                    ForEach(NativeLanguage.allCases) { Text($0.name).tag($0.rawValue) }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            HStack(spacing: 8) {
+                ForEach(ContentCategory.allCases) { category in
+                    Button {
+                        browse(category, in: language)
+                    } label: {
+                        Text(category.label).font(.callout.weight(.medium)).foregroundStyle(.primary)
+                    }
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
+                }
+            }
+        }
+    }
+
+    /// Searches for the category's word in the language, favouring videos in that language.
+    private func browse(_ category: ContentCategory, in language: NativeLanguage) {
+        var filters = SearchFilters(category: category.youTubeCategory, order: .relevance, recency: .any, length: .any, requireCaptions: false)
+        filters.relevanceLanguage = language.code
+        model.search.filters = filters
+        Task { await model.search.search(category.term(in: language)) }
     }
 
     private func resumeCard(_ session: WatchSession) -> some View {

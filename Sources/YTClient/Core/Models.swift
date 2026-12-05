@@ -141,7 +141,7 @@ enum Length: String, CaseIterable, Identifiable {
 }
 
 struct SearchFilters: Equatable {
-    var category: Category = .education
+    var category: Category = .any
     var order: Order = .relevance
     var recency: Recency = .any
     var length: Length = .any
@@ -150,6 +150,8 @@ struct SearchFilters: Equatable {
     var channelID: String? = nil
     /// Client-side: drops Shorts from the results. Not sent to the API.
     var hideShorts = false
+    /// Biases results towards videos in this language (ISO 639-1). Nil for any language.
+    var relevanceLanguage: String? = nil
 
     func accepts(_ video: Video) -> Bool {
         let b = length.bounds

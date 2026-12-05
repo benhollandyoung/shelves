@@ -30,9 +30,9 @@ final class FilterTests: XCTestCase {
         Video(id: "x", title: "t", channel: "c", publishedAt: nil, durationSeconds: seconds, viewCount: nil, categoryID: nil)
     }
 
-    func testDefaultFiltersAreEducationWithCaptions() {
+    func testDefaultFiltersAreAnyCategoryWithCaptions() {
         let f = SearchFilters()
-        XCTAssertEqual(f.category, .education)
+        XCTAssertEqual(f.category, .any)
         XCTAssertTrue(f.requireCaptions)
         XCTAssertEqual(f.order, .relevance)
     }

@@ -49,6 +49,9 @@ struct YouTubeAPI {
         ]
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty { params.append(.init(name: "q", value: text)) }
+        if let language = filters.relevanceLanguage {
+            params.append(.init(name: "relevanceLanguage", value: language))
+        }
         if let channel = filters.channelID {
             params.append(.init(name: "channelId", value: channel))
         }
