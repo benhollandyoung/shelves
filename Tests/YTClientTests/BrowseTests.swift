@@ -32,3 +32,37 @@ final class BrowseTests: XCTestCase {
         XCTAssertNil(items.first { $0.name == "relevanceLanguage" })
     }
 }
+
+@MainActor
+final class FilterRerunTests: XCTestCase {
+    private func video(_ id: String) -> Video {
+        Video(id: id, title: id, channel: "c", publishedAt: nil, durationSeconds: 600, viewCount: nil, categoryID: nil)
+    }
+
+    func testChangingACategoryRerunsTheCurrentSearch() async {
+        let fake = FakeSearcher(videos: [video("1")])
+        let model = SearchModel(interests: TestInterests.profile, makeSearcher: { fake })
+        await model.search("documentaire")
+        XCTAssertEqual(fake.calls, 1)
+        model.filters.category = .music
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(fake.calls, 2)
+    }
+
+    func testHidingShortsDoesNotRerun() async {
+        let fake = FakeSearcher(videos: [video("1")])
+        let model = SearchModel(interests: TestInterests.profile, makeSearcher: { fake })
+        await model.search("documentaire")
+        model.filters.hideShorts = true
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(fake.calls, 1)
+    }
+
+    func testChangingFiltersOnTheDeskDoesNotSearch() async {
+        let fake = FakeSearcher()
+        let model = SearchModel(interests: TestInterests.profile, makeSearcher: { fake })
+        model.filters.category = .music
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(fake.calls, 0)
+    }
+}

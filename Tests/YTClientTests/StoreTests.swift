@@ -235,6 +235,8 @@ final class SearchModelTests: XCTestCase {
         let model = SearchModel(interests: TestInterests.profile, makeSearcher: { fake })
         await model.search("cats")
         model.filters.order = .date
+        // Changing the order re-runs the search by itself. Wait for it, then searching again is served from cache.
+        try? await Task.sleep(for: .milliseconds(200))
         await model.search("cats")
         XCTAssertEqual(fake.calls, 2)
     }

@@ -12,7 +12,13 @@ extension YouTubeAPI: VideoSearching {}
 @MainActor
 final class SearchModel {
     var query = ""
-    var filters = SearchFilters()
+    /// Changing a filter that the API uses re-runs the current search. Hide Shorts is applied locally and doesn't.
+    var filters = SearchFilters() {
+        didSet {
+            guard hasSearched, !query.isEmpty, requestKey(oldValue) != requestKey(filters) else { return }
+            Task { await search(query) }
+        }
+    }
     var interests: InterestProfile
 
     private(set) var results: [Video] = []
@@ -74,5 +80,12 @@ final class SearchModel {
         results = []
         errorMessage = nil
         query = ""
+    }
+
+    /// The filters the API sees: Hide Shorts is left out, since it doesn't change the request.
+    private func requestKey(_ f: SearchFilters) -> SearchFilters {
+        var copy = f
+        copy.hideShorts = false
+        return copy
     }
 }
